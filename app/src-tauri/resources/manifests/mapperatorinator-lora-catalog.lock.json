@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Built-in LoRA package lock for 0.3-12",
+  "checkedAt": "2026-11-13",
+  "source": {
+    "repository": "https://github.com/OliBomby/Mapperatorinator",
+    "commit": "0e2b0e387aab4b35c64b0b11b12d47578dea7587"
+  },
+  "adapters": [
+    {
+      "id": "mapperatorinator-v30-lora-2025",
+      "name": "Mapperatorinator V30 LoRA 2025",
+      "repository": "https://huggingface.co/OliBomby/Mapperatorinator-v30-LoRA-2025",
+      "revision": "f6e6dd796989ebf031d958f2cd24bec6261eadd4",
+      "licenseStatus": "mit_in_model_card",
+      "plannedAcquisition": "upstream_download",
+      "availability": "research_only",
+      "compatibleBaseModelId": "mapperatorinator-v30-standard",
+      "compatibleBaseModelRevision": "a4c6e6e69c055711c2293d63161c0e52980e56a1",
+      "adapterConfigBaseModel": "OliBomby/Mapperatorinator-v30",
+      "checkpointSubfolders": null,
+      "adapter": {
+        "peftType": "LORA",
+        "rank": 64,
+        "alpha": 128,
+        "targetModules": ["v_proj", "q_proj", "k_proj", "out_proj"]
+      },
+      "files": [
+        { "path": "adapter_config.json", "sizeBytes": 1039, "sha256": "d77094e1682f067abe911997dfeef0d7384fcc99bb6d05763c0153024be16dc7", "evidence": "downloaded_and_hashed" },
+        { "path": "adapter_model.safetensors", "sizeBytes": 56667576, "sha256": "a5fb086e03bab9f9f173d8bdba153df3a9dea0508f40a4a18172a43e38fada95", "evidence": "huggingface_xet_metadata" }
+      ]
+    },
+    {
+      "id": "mapperatorinator-v30-lora-kroytz",
+      "name": "Mapperatorinator V30 LoRA Kroytz",
+      "repository": "https://huggingface.co/OliBomby/Mapperatorinator-v30-LoRA-Kroytz",
+      "revision": "ae24b94087051574267571ff73b5c74c751838a7",
+      "licenseStatus": "mit_in_model_card",
+      "plannedAcquisition": "upstream_download",
+      "availability": "research_only",
+      "compatibleBaseModelId": "mapperatorinator-v30-standard",
+      "compatibleBaseModelRevision": "a4c6e6e69c055711c2293d63161c0e52980e56a1",
+      "adapterConfigBaseModel": "OliBomby/Mapperatorinator-v30",
+      "checkpointSubfolders": null,
+      "adapter": {
+        "peftType": "LORA",
+        "rank": 64,
+        "alpha": 128,
+        "targetModules": ["v_proj", "k_proj", "out_proj", "q_proj"]
+      },
+      "files": [
+        { "path": "adapter_config.json", "sizeBytes": 998, "sha256": "3c320fe6b137951b200b1fb0dc913c4354d8f0e07b8fa5c854b43fef35229fc0", "evidence": "downloaded_and_hashed" },
+        { "path": "adapter_model.safetensors", "sizeBytes": 56667576, "sha256": "36da19755e486adee4c0bfa689bbc87605566d5c00e75bc42fc62c6b666ef43c", "evidence": "huggingface_xet_metadata" }
+      ]
+    },
+    {
+      "id": "mapperatorinator-v32-lora-voxell",
+      "name": "Mapperatorinator V32 LoRA Voxell",
+      "repository": "https://huggingface.co/OliBomby/Mapperatorinator-v32-LoRA-Voxell",
+      "revision": "39b5408d39bf702068c71b93feda41713674bb32",
+      "licenseStatus": "mit_in_model_card",
+      "plannedAcquisition": "upstream_download",
+      "availability": "research_only",
+      "compatibleBaseModelId": "mapperatorinator-v32-standard",
+      "compatibleBaseModelRevision": "74f22583400d259bf424819e11027c17933efe54",
+      "adapterConfigBaseModel": "OliBomby/Mapperatorinator-v32",
+      "checkpointSubfolders": ["gamemode=0"],
+      "adapter": {
+        "peftType": "LORA",
+        "peftVersion": "0.18.1",
+        "rank": 64,
+        "alpha": 128,
+        "targetModules": ["Wo", "Wq", "Wkv", "Wqkv"]
+      },
+      "files": [
+        { "path": "adapter_config.json", "sizeBytes": 1102, "sha256": "a642a34ea65f05713eef681d161fd979b241e108a66a01c3b2e85c9e38ed5874", "evidence": "downloaded_and_hashed" },
+        { "path": "adapter_model.safetensors", "sizeBytes": 95583184, "sha256": "69f235b453f26c882d621b52c6c92e23d951fae25374e80ed2c9a70a356f4537", "evidence": "huggingface_xet_metadata" },
+        { "path": "mapperatorinator_lora_metadata.json", "sizeBytes": 71, "sha256": "696cd9fb8fc18af523fca1d048d75a0c83aaaaf78a4af33d030bd9c6e89d426a", "evidence": "downloaded_and_hashed" }
+      ]
+    },
+    {
+      "id": "mapperatorinator-v32-lora-kroytz",
+      "name": "Mapperatorinator V32 LoRA Kroytz",
+      "repository": "https://huggingface.co/OliBomby/Mapperatorinator-v32-LoRA-Kroytz",
+      "revision": "c3f4197344834a48de4b4bc3b884b7037acb67ac",
+      "licenseStatus": "mit_in_model_card",
+      "plannedAcquisition": "upstream_download",
+      "availability": "research_only",
+      "compatibleBaseModelId": "mapperatorinator-v32-standard",
+      "compatibleBaseModelRevision": "74f22583400d259bf424819e11027c17933efe54",
+      "adapterConfigBaseModel": "",
+      "checkpointSubfolders": ["gamemode=0"],
+      "adapter": {
+        "peftType": "LORA",
+        "peftVersion": "0.18.1",
+        "rank": 64,
+        "alpha": 128,
+        "targetModules": ["Wq", "Wo", "Wkv", "Wqkv"]
+      },
+      "files": [
+        { "path": "adapter_config.json", "sizeBytes": 1073, "sha256": "90bd3cb98f52093b472fc24d667907d64b645e283b4b124de6b233ddb52c3c0a", "evidence": "downloaded_and_hashed" },
+        { "path": "adapter_model.safetensors", "sizeBytes": 44851864, "sha256": "a74106a0d80263ec65ce4fa4fdb8a70655ec58a1310e2dec716b5e08f8882b62", "evidence": "huggingface_xet_metadata" },
+        { "path": "mapperatorinator_lora_metadata.json", "sizeBytes": 85, "sha256": "e191422b266103564770e1a44f2fcbfa7bd084147438f76260ef87fa0abd02ce", "evidence": "downloaded_and_hashed" }
+      ]
+    }
+  ]
+}

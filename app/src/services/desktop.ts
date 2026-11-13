@@ -215,6 +215,10 @@ export async function installModelPackage(packageId: string) {
   return invoke<ManagedPackage>('install_model_package', { packageId })
 }
 
+export async function installLoraPackage(packageId: string) {
+  return invoke<ManagedPackage>('install_lora_package', { packageId })
+}
+
 export async function importModelPackage(packageId: string, sourcePath: string) {
   return invoke<ManagedPackage>('import_model_package', { packageId, sourcePath })
 }
@@ -223,8 +227,16 @@ export async function verifyModelPackage(packageId: string) {
   return invoke<ModelInfo>('verify_model_package', { packageId })
 }
 
+export async function verifyLoraPackage(packageId: string) {
+  return invoke<ModelInfo>('verify_lora_package', { packageId })
+}
+
 export async function removeModelPackage(packageId: string) {
   return invoke<ManagedPackage>('remove_model_package', { packageId })
+}
+
+export async function removeLoraPackage(packageId: string) {
+  return invoke<ManagedPackage>('remove_lora_package', { packageId })
 }
 
 export async function diagnoseAiEnvironment() {

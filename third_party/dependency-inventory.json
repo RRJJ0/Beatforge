@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "generatedFrom": {
-    "cargoLockSha256": "4ccff902db5aeb0c0454a023b6dbd6c377e9911ffb91a3c065aa9f9a05eaa923",
-    "pnpmLockSha256": "d0b11c0292ecd3ff9f0454d2c30e9893e9a0ac7d137158c23a97c7fccb26e477",
-    "pythonRequirementsSha256": "bfe25261920994e369bd9e2b0eb2eb37396f96dd319f9d74d7060c70fe05d34a",
-    "mapperatorinatorLockSha256": "3a91c6ec6ed1c1b88b6edaf4a5142b90f36736dcd1cbfe2a7258bbe66fb8e41f",
-    "pythonLicenseReviewSha256": "3fd2d130d4a2cc5fa23d5f307065167bf6d48954a49232b83ceb66a7c307868a",
-    "componentPolicySha256": "22e53e6dd34fa224cacaaf11f43269865a32f61fc6cdea7da10000ed3c701209"
+    "cargoLockSha256": "4b0b53a8b9a96c4eeec8454feab1e6b5c7a2dc316a5af91cca16e082e0d7e954",
+    "pnpmLockSha256": "5c2a54b05ea73ea9501d1be4445697ad41ce91cdd9b872e478cb2b13328180a5",
+    "pythonRequirementsSha256": "5acf1a2df5104d891aa43d349c621890e55dc76e385b00ecd30ee911529a4282",
+    "mapperatorinatorLockSha256": "f593f4b1d01ed929179bd28a43678cf018ec20e475b258549efe2ebcc994e46f",
+    "pythonLicenseReviewSha256": "ddc88bb53dbf919f88e1b0afe12f7b0e11d59c20228d6e89802d717fe5bceaec",
+    "componentPolicySha256": "53aa652fecb787dd7a7f20256881f2447e46efd2a28690eeefab3d833bfbda95"
   },
   "distributionBoundary": {
     "installer": [
@@ -1946,6 +1946,26 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index"
     },
     {
+      "name": "is-docker",
+      "version": "0.2.0",
+      "license": "MIT",
+      "authors": [
+        "Sean Larkin <TheLarkInn@users.noreply.github.com>"
+      ],
+      "repository": "https://github.com/TheLarkInn/is-docker",
+      "source": "registry+https://github.com/rust-lang/crates.io-index"
+    },
+    {
+      "name": "is-wsl",
+      "version": "0.4.0",
+      "license": "MIT",
+      "authors": [
+        "Sean Larkin <TheLarkInn@users.noreply.github.com>"
+      ],
+      "repository": "https://github.com/TheLarkInn/is-wsl",
+      "source": "registry+https://github.com/rust-lang/crates.io-index"
+    },
+    {
       "name": "itoa",
       "version": "1.0.18",
       "license": "MIT OR Apache-2.0",
@@ -2623,6 +2643,16 @@
         "Aleksey Kladov <aleksey.kladov@gmail.com>"
       ],
       "repository": "https://github.com/matklad/once_cell",
+      "source": "registry+https://github.com/rust-lang/crates.io-index"
+    },
+    {
+      "name": "open",
+      "version": "5.4.5",
+      "license": "MIT",
+      "authors": [
+        "Sebastian Thiel <byronimo@gmail.com>"
+      ],
+      "repository": "https://github.com/Byron/open-rs",
       "source": "registry+https://github.com/rust-lang/crates.io-index"
     },
     {
@@ -3916,6 +3946,16 @@
     {
       "name": "tauri-plugin-notification",
       "version": "2.6.0",
+      "license": "Apache-2.0 OR MIT",
+      "authors": [
+        "Tauri Programme within The Commons Conservancy"
+      ],
+      "repository": "https://github.com/tauri-apps/plugins-workspace",
+      "source": "registry+https://github.com/rust-lang/crates.io-index"
+    },
+    {
+      "name": "tauri-plugin-opener",
+      "version": "2.7.2",
       "license": "Apache-2.0 OR MIT",
       "authors": [
         "Tauri Programme within The Commons Conservancy"
@@ -5524,6 +5564,13 @@
       "homepage": "https://github.com/tauri-apps/plugins-workspace#readme"
     },
     {
+      "name": "@tauri-apps/plugin-opener",
+      "version": "2.7.2",
+      "license": "MIT OR Apache-2.0",
+      "author": "",
+      "homepage": "https://github.com/tauri-apps/plugins-workspace#readme"
+    },
+    {
       "name": "@types/lodash",
       "version": "4.17.25",
       "license": "MIT",
@@ -6212,6 +6259,12 @@
       "source": "https://pypi.org/project/pandas/2.3.3/"
     },
     {
+      "name": "peft",
+      "version": "0.18.1",
+      "license": "Apache-2.0",
+      "source": "https://pypi.org/project/peft/0.18.1/"
+    },
+    {
       "name": "psutil",
       "version": "7.2.2",
       "license": "BSD-3-Clause",
@@ -6352,6 +6405,34 @@
       "version": "0e2b0e387aab4b35c64b0b11b12d47578dea7587",
       "license": "MIT",
       "source": "https://github.com/OliBomby/Mapperatorinator/tree/0e2b0e387aab4b35c64b0b11b12d47578dea7587",
+      "distribution": "download_only"
+    },
+    {
+      "name": "Mapperatorinator-v30 LoRA 2025",
+      "version": "f6e6dd796989ebf031d958f2cd24bec6261eadd4",
+      "license": "MIT (model card)",
+      "source": "https://huggingface.co/OliBomby/Mapperatorinator-v30-LoRA-2025/tree/f6e6dd796989ebf031d958f2cd24bec6261eadd4",
+      "distribution": "download_only"
+    },
+    {
+      "name": "Mapperatorinator-v30 LoRA Kroytz",
+      "version": "ae24b94087051574267571ff73b5c74c751838a7",
+      "license": "MIT (model card)",
+      "source": "https://huggingface.co/OliBomby/Mapperatorinator-v30-LoRA-Kroytz/tree/ae24b94087051574267571ff73b5c74c751838a7",
+      "distribution": "download_only"
+    },
+    {
+      "name": "Mapperatorinator-v32 LoRA Kroytz",
+      "version": "c3f4197344834a48de4b4bc3b884b7037acb67ac",
+      "license": "MIT (model card)",
+      "source": "https://huggingface.co/OliBomby/Mapperatorinator-v32-LoRA-Kroytz/tree/c3f4197344834a48de4b4bc3b884b7037acb67ac",
+      "distribution": "download_only"
+    },
+    {
+      "name": "Mapperatorinator-v32 LoRA Voxell",
+      "version": "39b5408d39bf702068c71b93feda41713674bb32",
+      "license": "MIT (model card)",
+      "source": "https://huggingface.co/OliBomby/Mapperatorinator-v32-LoRA-Voxell/tree/39b5408d39bf702068c71b93feda41713674bb32",
       "distribution": "download_only"
     },
     {

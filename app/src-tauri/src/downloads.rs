@@ -60,9 +60,15 @@ pub fn sha256_file(path: &Path) -> Result<String, String> {
 }
 
 pub fn verify_artifact(path: &Path, artifact: &PackageArtifact) -> Result<(), String> {
-    let size = fs::metadata(path)
-        .map_err(|error| format!("Failed to inspect {}: {error}", path.display()))?
-        .len();
+    let metadata = fs::symlink_metadata(path)
+        .map_err(|error| format!("Failed to inspect {}: {error}", path.display()))?;
+    if !metadata.file_type().is_file() {
+        return Err(format!(
+            "Package artifact must be a regular file: {}",
+            path.display()
+        ));
+    }
+    let size = metadata.len();
     if size != artifact.size_bytes {
         return Err(format!(
             "Size mismatch for {}: expected {}, received {size}",

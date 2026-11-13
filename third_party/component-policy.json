@@ -30,6 +30,34 @@
       "distribution": "download_only"
     },
     {
+      "name": "Mapperatorinator-v30 LoRA 2025",
+      "version": "f6e6dd796989ebf031d958f2cd24bec6261eadd4",
+      "license": "MIT (model card)",
+      "source": "https://huggingface.co/OliBomby/Mapperatorinator-v30-LoRA-2025/tree/f6e6dd796989ebf031d958f2cd24bec6261eadd4",
+      "distribution": "download_only"
+    },
+    {
+      "name": "Mapperatorinator-v30 LoRA Kroytz",
+      "version": "ae24b94087051574267571ff73b5c74c751838a7",
+      "license": "MIT (model card)",
+      "source": "https://huggingface.co/OliBomby/Mapperatorinator-v30-LoRA-Kroytz/tree/ae24b94087051574267571ff73b5c74c751838a7",
+      "distribution": "download_only"
+    },
+    {
+      "name": "Mapperatorinator-v32 LoRA Voxell",
+      "version": "39b5408d39bf702068c71b93feda41713674bb32",
+      "license": "MIT (model card)",
+      "source": "https://huggingface.co/OliBomby/Mapperatorinator-v32-LoRA-Voxell/tree/39b5408d39bf702068c71b93feda41713674bb32",
+      "distribution": "download_only"
+    },
+    {
+      "name": "Mapperatorinator-v32 LoRA Kroytz",
+      "version": "c3f4197344834a48de4b4bc3b884b7037acb67ac",
+      "license": "MIT (model card)",
+      "source": "https://huggingface.co/OliBomby/Mapperatorinator-v32-LoRA-Kroytz/tree/c3f4197344834a48de4b4bc3b884b7037acb67ac",
+      "distribution": "download_only"
+    },
+    {
       "name": "PyTorch",
       "version": "2.10.0",
       "license": "BSD-3-Clause",

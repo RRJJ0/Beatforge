@@ -209,7 +209,7 @@ export interface VideoInfo {
   sizeBytes: number
   format: string
 }
-export type PackageKind = 'runtime' | 'model'
+export type PackageKind = 'runtime' | 'model' | 'lora'
 export type PackageStatus =
   | 'not_installed'
   | 'queued'

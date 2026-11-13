@@ -82,7 +82,7 @@ pub fn inspect(python: &Path, runtime_root: &Path) -> Result<InstallInfo, String
     }
 
     let dependency_script = format!(
-        "import importlib.metadata as m; expected={{'accelerate':'1.12.0','hydra-core':'1.3.2','nnAudio':'0.3.4','pandas':'2.3.3','pydub':'0.25.1','PyYAML':'6.0.3','rosu-pp-py':'3.1.0','scipy':'1.15.3','slider':'0.8.2','transformers':'4.57.3'}}; bad=[f'{{name}}={{m.version(name)}}' for name,version in expected.items() if m.version(name)!=version]; assert not bad, ', '.join(bad); print('{}')",
+        "import importlib.metadata as m; expected={{'accelerate':'1.12.0','hydra-core':'1.3.2','nnAudio':'0.3.4','pandas':'2.3.3','peft':'0.18.1','pydub':'0.25.1','PyYAML':'6.0.3','rosu-pp-py':'3.1.0','scipy':'1.15.3','slider':'0.8.2','transformers':'4.57.3'}}; bad=[f'{{name}}={{m.version(name)}}' for name,version in expected.items() if m.version(name)!=version]; assert not bad, ', '.join(bad); print('{}')",
         &lock.dependencies.sha256[..12]
     );
     let dependency_version = run_python(
@@ -160,6 +160,15 @@ fn install_requirements(python: &Path, cache_root: &Path) -> Result<(), String> 
             &lock_arg,
         ],
         "Mapperatorinator dependency installation",
+    )?;
+    run_python(
+        python,
+        &[
+            "-I",
+            "-c",
+            "from peft import PeftModel; print('peft import ok')",
+        ],
+        "PEFT import check",
     )?;
     Ok(())
 }
@@ -293,12 +302,12 @@ mod tests {
             "wandb==",
             "flask==",
             "pywebview==",
-            "peft==",
             "torchcodec==",
         ] {
             assert!(!REQUIREMENTS.contains(package));
         }
         assert!(REQUIREMENTS.contains("--hash=sha256:"));
+        assert!(REQUIREMENTS.contains("peft==0.18.1"));
         assert!(REQUIREMENTS.contains("slider @ https://github.com/OliBomby/slider/archive/"));
     }
 

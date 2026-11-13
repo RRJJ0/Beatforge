@@ -38,8 +38,8 @@
     "platform": "windows-x86_64",
     "resolver": "uv 0.12.21",
     "fileName": "mapperatorinator-windows-py310.requirements.txt",
-    "packageCount": 41,
-    "sha256": "bfe25261920994e369bd9e2b0eb2eb37396f96dd319f9d74d7060c70fe05d34a"
+    "packageCount": 42,
+    "sha256": "5acf1a2df5104d891aa43d349c621890e55dc76e385b00ecd30ee911529a4282"
   },
   "model": {
     "repository": "https://huggingface.co/OliBomby/Mapperatorinator-v32",

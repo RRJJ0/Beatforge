@@ -161,7 +161,7 @@ impl IntegrationLock {
             || self.dependencies.platform != "windows-x86_64"
             || self.dependencies.resolver != "uv 0.12.21"
             || self.dependencies.file_name != "mapperatorinator-windows-py310.requirements.txt"
-            || self.dependencies.package_count != 41
+            || self.dependencies.package_count != 42
             || !valid_sha(&self.dependencies.sha256)
             || sha256(DEPENDENCY_LOCK.as_bytes()) != self.dependencies.sha256
             || !DEPENDENCY_LOCK.contains("--hash=sha256:")
@@ -239,7 +239,7 @@ mod tests {
             lock.slider.commit,
             "ea28c484a0a542d6e094e25aa02e1529ff2c8313"
         );
-        assert_eq!(lock.dependencies.package_count, 41);
+        assert_eq!(lock.dependencies.package_count, 42);
         assert_eq!(lock.integration.supported_gamemodes, [0]);
     }
 }

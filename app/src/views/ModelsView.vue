@@ -25,13 +25,15 @@ const runtimeBusy = computed(() =>
   ),
 )
 const models = computed(() => packageStore.models)
+const loras = computed(() => packageStore.loras)
+const weightPackages = computed(() => [...models.value, ...loras.value])
 const installedModelBytes = computed(() =>
-  models.value
+  weightPackages.value
     .filter((model) => model.status === 'installed')
     .reduce((total, model) => total + model.sizeBytes, 0),
 )
 const totalModelBytes = computed(() =>
-  models.value.reduce((total, model) => total + model.sizeBytes, 0),
+  weightPackages.value.reduce((total, model) => total + model.sizeBytes, 0),
 )
 const modelStoragePercent = computed(() =>
   totalModelBytes.value ? Math.round((installedModelBytes.value / totalModelBytes.value) * 100) : 0,
@@ -65,7 +67,8 @@ function modelBusy(model: ManagedPackage) {
 
 async function installModel(model: ManagedPackage) {
   try {
-    await packageStore.installModel(model.id)
+    if (model.kind === 'lora') await packageStore.installLora(model.id)
+    else await packageStore.installModel(model.id)
     message.success(t('models.packageVerified', { name: model.name }))
   } catch {
     message.error(packageStore.error || `${model.name} installation failed.`)
@@ -95,7 +98,8 @@ async function copyModelSource(model: ManagedPackage) {
 
 async function verifyModel(model: ManagedPackage) {
   try {
-    await packageStore.verifyModel(model.id)
+    if (model.kind === 'lora') await packageStore.verifyLora(model.id)
+    else await packageStore.verifyModel(model.id)
     message.success(`${model.name} passed checksum verification.`)
   } catch {
     message.error(packageStore.error || `${model.name} verification failed.`)
@@ -104,7 +108,8 @@ async function verifyModel(model: ManagedPackage) {
 
 async function removeModel(model: ManagedPackage) {
   try {
-    await packageStore.removeModel(model.id)
+    if (model.kind === 'lora') await packageStore.removeLora(model.id)
+    else await packageStore.removeModel(model.id)
     message.success(`${model.name} removed.`)
   } catch {
     message.error(packageStore.error || `${model.name} removal failed.`)
@@ -445,12 +450,13 @@ onMounted(async () => {
     </div>
   </NCard>
   <div class="model-list">
-    <NCard v-for="model in models" :key="model.id" class="panel-card model-card" :bordered="false">
+    <NCard v-for="model in weightPackages" :key="model.id" class="panel-card model-card" :bordered="false">
       <div class="model-row">
         <div class="model-symbol"><NIcon :component="HardwareChipOutline" /></div>
         <div class="model-info">
           <div class="model-name">
             <h2>{{ model.name }}</h2>
+            <NTag v-if="model.kind === 'lora'" size="small" type="info" round>LoRA</NTag>
             <NTag v-if="model.recommended" size="small" type="success" round>{{
               t('models.recommended')
             }}</NTag
@@ -469,11 +475,11 @@ onMounted(async () => {
           </div>
           <p>{{ model.description }}</p>
           <NAlert
-            v-if="model.id !== 'mapperatorinator-v32-standard'"
+            v-if="model.kind === 'lora' || model.id !== 'mapperatorinator-v32-standard'"
             type="warning"
             class="import-guidance"
           >
-            {{ t('models.generationPending') }}
+            {{ model.kind === 'lora' ? t('models.loraGenerationPending') : t('models.generationPending') }}
           </NAlert>
           <NAlert v-if="model.acquisition === 'manual_import'" type="info" class="import-guidance">
             {{ t('models.manualImportHelp') }}
@@ -488,7 +494,7 @@ onMounted(async () => {
             </template>
             <template v-else>
               <NProgress type="line" :percentage="model.progress" :height="6" color="#ff66aa" />
-              <span>{{ runtimeStatusLabel(model.status) }} model package…</span>
+              <span>{{ runtimeStatusLabel(model.status) }} {{ model.kind === 'lora' ? 'LoRA' : 'model' }} package…</span>
             </template>
           </div>
         </div>
@@ -508,7 +514,7 @@ onMounted(async () => {
             type="primary"
             secondary
             :loading="modelBusy(model)"
-            :disabled="modelBusy(model) || runtime?.status !== 'installed'"
+            :disabled="modelBusy(model) || (model.kind === 'model' && runtime?.status !== 'installed')"
             @click="
               model.acquisition === 'manual_import' ? importModel(model) : installModel(model)
             "

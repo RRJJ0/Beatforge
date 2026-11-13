@@ -4,14 +4,17 @@ import {
   downloadManagedPackage,
   installPythonRuntime,
   installModelPackage,
+  installLoraPackage,
   importModelPackage,
   isDesktopRuntime,
   listManagedPackages,
   onPackageProgressEvent,
   removePythonRuntime,
   removeModelPackage,
+  removeLoraPackage,
   verifyPythonRuntime,
   verifyModelPackage,
+  verifyLoraPackage,
 } from '@/services/desktop'
 import type { ManagedPackage } from '@/types'
 
@@ -23,6 +26,7 @@ export const usePackagesStore = defineStore('packages', () => {
 
   const runtimes = computed(() => packages.value.filter((item) => item.kind === 'runtime'))
   const models = computed(() => packages.value.filter((item) => item.kind === 'model'))
+  const loras = computed(() => packages.value.filter((item) => item.kind === 'lora'))
   const busy = computed(() =>
     packages.value.some((item) =>
       ['queued', 'downloading', 'verifying', 'installing', 'removing'].includes(item.status),
@@ -121,6 +125,17 @@ export const usePackagesStore = defineStore('packages', () => {
     }
   }
 
+  async function installLora(packageId: string) {
+    error.value = ''
+    try {
+      replace(await installLoraPackage(packageId))
+    } catch (reason) {
+      error.value = reason instanceof Error ? reason.message : String(reason)
+      await refresh()
+      throw reason
+    }
+  }
+
   async function importModel(packageId: string, sourcePath: string) {
     error.value = ''
     const item = packages.value.find((candidate) => candidate.id === packageId)
@@ -149,6 +164,17 @@ export const usePackagesStore = defineStore('packages', () => {
     }
   }
 
+  async function verifyLora(packageId: string) {
+    error.value = ''
+    try {
+      return await verifyLoraPackage(packageId)
+    } catch (reason) {
+      error.value = reason instanceof Error ? reason.message : String(reason)
+      await refresh()
+      throw reason
+    }
+  }
+
   async function removeModel(packageId: string) {
     error.value = ''
     try {
@@ -160,10 +186,22 @@ export const usePackagesStore = defineStore('packages', () => {
     }
   }
 
+  async function removeLora(packageId: string) {
+    error.value = ''
+    try {
+      replace(await removeLoraPackage(packageId))
+    } catch (reason) {
+      error.value = reason instanceof Error ? reason.message : String(reason)
+      await refresh()
+      throw reason
+    }
+  }
+
   return {
     packages,
     runtimes,
     models,
+    loras,
     busy,
     loading,
     error,
@@ -174,8 +212,11 @@ export const usePackagesStore = defineStore('packages', () => {
     verifyRuntime,
     removeRuntime,
     installModel,
+    installLora,
     importModel,
     verifyModel,
+    verifyLora,
     removeModel,
+    removeLora,
   }
 })

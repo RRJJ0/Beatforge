@@ -886,7 +886,15 @@ mod tests {
 
         assert_eq!(staged.file_name().unwrap(), "beatforge-background.png");
         assert!(staged.is_file());
-        assert!(staged.starts_with(context.jobs_root.join("BF-background")));
+        assert!(
+            staged.canonicalize().unwrap().starts_with(
+                context
+                    .jobs_root
+                    .canonicalize()
+                    .unwrap()
+                    .join("BF-background")
+            )
+        );
         let _ = fs::remove_dir_all(root);
     }
 
@@ -912,7 +920,12 @@ mod tests {
         assert_eq!(command.video_start_time_ms, 1_250);
         assert!(PathBuf::from(command.background_image_path.unwrap()).is_file());
         assert!(staged.is_file());
-        assert!(staged.starts_with(context.jobs_root.join("BF-video")));
+        assert!(
+            staged
+                .canonicalize()
+                .unwrap()
+                .starts_with(context.jobs_root.canonicalize().unwrap().join("BF-video"))
+        );
         let _ = fs::remove_dir_all(root);
     }
 

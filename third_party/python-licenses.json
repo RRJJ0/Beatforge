@@ -22,6 +22,7 @@
     { "name": "omegaconf", "version": "2.3.1", "license": "BSD-3-Clause" },
     { "name": "packaging", "version": "25.0", "license": "Apache-2.0 OR BSD-2-Clause" },
     { "name": "pandas", "version": "2.3.3", "license": "BSD-3-Clause" },
+    { "name": "peft", "version": "0.18.1", "license": "Apache-2.0" },
     { "name": "psutil", "version": "7.2.2", "license": "BSD-3-Clause" },
     { "name": "pydub", "version": "0.25.1", "license": "MIT" },
     { "name": "python-dateutil", "version": "2.9.0.post0", "license": "Apache-2.0 OR BSD-3-Clause" },

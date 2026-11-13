@@ -273,6 +273,8 @@ const messages = {
     'models.importFailed': 'Model import failed.',
     'models.generationPending':
       'This model can generate after installation. Its output still needs review before import into osu!.',
+    'models.loraGenerationPending':
+      'This LoRA can be installed and verified now. Selecting it for generation is coming in the next step.',
     'models.manualImportHelp':
       'Download this model in your browser, then select the folder containing its four official files. Beatforge checks each file against the pinned version. Upstream weight terms are not specified.',
     'models.update': 'Update',
@@ -615,6 +617,7 @@ const messages = {
     'models.packageVerified': '{name} 已安裝並驗證。',
     'models.importFailed': '模型匯入失敗。',
     'models.generationPending': '安裝後可使用此模型生成；匯入 osu! 前請先檢查輸出的譜面。',
+    'models.loraGenerationPending': '目前可安裝與驗證此 LoRA；生成時選用 LoRA 將在下一步加入。',
     'models.manualImportHelp':
       '請先用瀏覽器下載此模型，再選擇包含四個官方檔案的資料夾。Beatforge 會逐檔比對固定版本；上游權重使用條款尚未明確。',
     'models.update': '更新',

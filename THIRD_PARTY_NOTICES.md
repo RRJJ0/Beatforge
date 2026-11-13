@@ -37,6 +37,15 @@ These components are not embedded in the Beatforge installer:
   for Beatforge to independently approve redistribution. Beatforge therefore
   downloads the pinned model after setup begins and does not mirror or bundle
   it in release artifacts.
+- **Mapperatorinator LoRA adapters**, pinned to the following official revisions,
+  are marked MIT on their model cards and downloaded on demand without bundling:
+  [V30 2025](https://huggingface.co/OliBomby/Mapperatorinator-v30-LoRA-2025/tree/f6e6dd796989ebf031d958f2cd24bec6261eadd4),
+  [V30 Kroytz](https://huggingface.co/OliBomby/Mapperatorinator-v30-LoRA-Kroytz/tree/ae24b94087051574267571ff73b5c74c751838a7),
+  [V32 Voxell](https://huggingface.co/OliBomby/Mapperatorinator-v32-LoRA-Voxell/tree/39b5408d39bf702068c71b93feda41713674bb32), and
+  [V32 Kroytz](https://huggingface.co/OliBomby/Mapperatorinator-v32-LoRA-Kroytz/tree/c3f4197344834a48de4b4bc3b884b7037acb67ac).
+  Their model-card terms do not establish terms for any base model.
+- **PEFT 0.18.1** is Apache-2.0 licensed and installed into the managed Python
+  runtime from a pinned wheel: <https://pypi.org/project/peft/0.18.1/>.
 - **CPython 3.10**, **PyTorch 2.10.0**, **torchaudio 2.10.0** and
   **imageio-ffmpeg 0.6.0** are installed into the managed runtime. Their source
   and license information is linked from the dependency inventory. The

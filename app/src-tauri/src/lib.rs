@@ -1753,15 +1753,15 @@ fn ensure_package_requirements(
     Ok(())
 }
 
-#[tauri::command]
-async fn install_model_package(
+async fn install_weight_package(
     app: AppHandle,
     package_id: String,
+    expected_kind: packages::PackageKind,
 ) -> Result<packages::ManagedPackage, String> {
     let (connection, paths) = open_database(&app)?;
     let spec = packages::get_spec(&connection, &package_id)?;
-    if spec.kind != packages::PackageKind::Model {
-        return Err("The selected package is not a model".into());
+    if spec.kind != expected_kind {
+        return Err("The selected package has the wrong kind".into());
     }
     if spec.acquisition == packages::ModelAcquisition::ManualImport {
         return Err("This model requires manual import".into());
@@ -1868,6 +1868,22 @@ async fn install_model_package(
 }
 
 #[tauri::command]
+async fn install_model_package(
+    app: AppHandle,
+    package_id: String,
+) -> Result<packages::ManagedPackage, String> {
+    install_weight_package(app, package_id, packages::PackageKind::Model).await
+}
+
+#[tauri::command]
+async fn install_lora_package(
+    app: AppHandle,
+    package_id: String,
+) -> Result<packages::ManagedPackage, String> {
+    install_weight_package(app, package_id, packages::PackageKind::Lora).await
+}
+
+#[tauri::command]
 async fn import_model_package(
     app: AppHandle,
     package_id: String,
@@ -1962,12 +1978,15 @@ async fn import_model_package(
         .ok_or_else(|| "Imported model could not be loaded".to_string())
 }
 
-#[tauri::command]
-fn verify_model_package(app: AppHandle, package_id: String) -> Result<models::ModelInfo, String> {
+fn verify_weight_package(
+    app: AppHandle,
+    package_id: String,
+    expected_kind: packages::PackageKind,
+) -> Result<models::ModelInfo, String> {
     let (connection, _) = open_database(&app)?;
     let spec = packages::get_spec(&connection, &package_id)?;
-    if spec.kind != packages::PackageKind::Model {
-        return Err("The selected package is not a model".into());
+    if spec.kind != expected_kind {
+        return Err("The selected package has the wrong kind".into());
     }
     let package = packages::get(&connection, &package_id)?
         .ok_or_else(|| format!("Unknown package: {package_id}"))?;
@@ -1996,14 +2015,24 @@ fn verify_model_package(app: AppHandle, package_id: String) -> Result<models::Mo
 }
 
 #[tauri::command]
-async fn remove_model_package(
+fn verify_model_package(app: AppHandle, package_id: String) -> Result<models::ModelInfo, String> {
+    verify_weight_package(app, package_id, packages::PackageKind::Model)
+}
+
+#[tauri::command]
+fn verify_lora_package(app: AppHandle, package_id: String) -> Result<models::ModelInfo, String> {
+    verify_weight_package(app, package_id, packages::PackageKind::Lora)
+}
+
+async fn remove_weight_package(
     app: AppHandle,
     package_id: String,
+    expected_kind: packages::PackageKind,
 ) -> Result<packages::ManagedPackage, String> {
     let (connection, paths) = open_database(&app)?;
     let spec = packages::get_spec(&connection, &package_id)?;
-    if spec.kind != packages::PackageKind::Model {
-        return Err("The selected package is not a model".into());
+    if spec.kind != expected_kind {
+        return Err("The selected package has the wrong kind".into());
     }
     let current = packages::get(&connection, &package_id)?
         .ok_or_else(|| format!("Unknown package: {package_id}"))?;
@@ -2054,6 +2083,22 @@ async fn remove_model_package(
     packages::finish_removal(&connection, &package_id)?;
     packages::get(&connection, &package_id)?
         .ok_or_else(|| "Removed model could not be loaded".to_string())
+}
+
+#[tauri::command]
+async fn remove_model_package(
+    app: AppHandle,
+    package_id: String,
+) -> Result<packages::ManagedPackage, String> {
+    remove_weight_package(app, package_id, packages::PackageKind::Model).await
+}
+
+#[tauri::command]
+async fn remove_lora_package(
+    app: AppHandle,
+    package_id: String,
+) -> Result<packages::ManagedPackage, String> {
+    remove_weight_package(app, package_id, packages::PackageKind::Lora).await
 }
 
 fn installed_python(app: &AppHandle) -> Result<Option<PathBuf>, String> {
@@ -2377,9 +2422,12 @@ pub fn run() {
             diagnose_production_worker,
             install_ai_dependencies,
             install_model_package,
+            install_lora_package,
             import_model_package,
             verify_model_package,
+            verify_lora_package,
             remove_model_package,
+            remove_lora_package,
             cancel_job,
             retry_job,
             regenerate_job,

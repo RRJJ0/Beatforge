@@ -8,6 +8,8 @@ pub const STANDARD_MODEL_ID: &str = "mapperatorinator-v32-standard";
 pub const LEGACY_V32_VERSION: &str = "32.74f22583";
 const MODEL_CATALOG_LOCK: &str =
     include_str!("../resources/manifests/mapperatorinator-model-catalog.lock.json");
+const LORA_CATALOG_LOCK: &str =
+    include_str!("../resources/manifests/mapperatorinator-lora-catalog.lock.json");
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -32,6 +34,109 @@ struct CatalogFile {
     path: String,
     size_bytes: u64,
     sha256: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LoraCatalogLock {
+    adapters: Vec<CatalogLora>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CatalogLora {
+    id: String,
+    name: String,
+    repository: String,
+    revision: String,
+    license_status: String,
+    planned_acquisition: ModelAcquisition,
+    compatible_base_model_id: String,
+    compatible_base_model_revision: String,
+    files: Vec<CatalogFile>,
+}
+
+fn additional_loras() -> Vec<PackageSpec> {
+    let catalog: LoraCatalogLock =
+        serde_json::from_str(LORA_CATALOG_LOCK).expect("valid built-in LoRA catalog lock");
+    let models: ModelCatalogLock =
+        serde_json::from_str(MODEL_CATALOG_LOCK).expect("valid built-in model catalog lock");
+    assert_eq!(catalog.adapters.len(), 4);
+    catalog
+        .adapters
+        .into_iter()
+        .map(|adapter| {
+            let base = models
+                .models
+                .iter()
+                .find(|model| model.id == adapter.compatible_base_model_id)
+                .expect("LoRA base model is built in");
+            assert_eq!(base.revision, adapter.compatible_base_model_revision);
+            assert!(matches!(
+                base.id.as_str(),
+                "mapperatorinator-v30-standard" | STANDARD_MODEL_ID
+            ));
+            assert!(
+                adapter.id.starts_with("mapperatorinator-v30-lora-")
+                    || adapter.id.starts_with("mapperatorinator-v32-lora-")
+            );
+            assert!(
+                adapter
+                    .repository
+                    .starts_with("https://huggingface.co/OliBomby/Mapperatorinator-v")
+            );
+            assert_eq!(adapter.license_status, "mit_in_model_card");
+            assert_eq!(
+                adapter.planned_acquisition,
+                ModelAcquisition::UpstreamDownload
+            );
+            assert!(
+                adapter.revision.len() == 40
+                    && adapter
+                        .revision
+                        .bytes()
+                        .all(|byte| byte.is_ascii_hexdigit())
+            );
+            let mut files: Vec<PackageArtifact> = adapter
+                .files
+                .into_iter()
+                .map(|file| {
+                    assert!(!file.path.contains(['/', '\\']));
+                    PackageArtifact {
+                        url: format!(
+                            "{}/resolve/{}/{}",
+                            adapter.repository, adapter.revision, file.path
+                        ),
+                        size_bytes: file.size_bytes,
+                        sha256: file.sha256,
+                        file_name: file.path,
+                    }
+                })
+                .collect();
+            let weight_index = files
+                .iter()
+                .position(|file| file.file_name == "adapter_model.safetensors")
+                .expect("LoRA weight is pinned");
+            let artifact = files.remove(weight_index);
+            let version_label = adapter
+                .id
+                .strip_prefix("mapperatorinator-v")
+                .unwrap()
+                .replace("-lora-", "-");
+            PackageSpec {
+                id: adapter.id,
+                kind: PackageKind::Lora,
+                name: adapter.name,
+                description: format!("Official LoRA for {}", base.name),
+                version: format!("{version_label}.{}", &adapter.revision[..8]),
+                artifact,
+                additional_artifacts: files,
+                requirements: vec![],
+                acquisition: ModelAcquisition::UpstreamDownload,
+                recommended: false,
+            }
+        })
+        .collect()
 }
 
 fn additional_models() -> Vec<PackageSpec> {
@@ -183,6 +288,7 @@ pub fn builtin_manifest() -> PackageManifest {
         ],
     };
     manifest.packages.extend(additional_models());
+    manifest.packages.extend(additional_loras());
     manifest
 }
 
@@ -199,6 +305,7 @@ pub enum ModelAcquisition {
 pub enum PackageKind {
     Runtime,
     Model,
+    Lora,
 }
 
 impl PackageKind {
@@ -206,6 +313,7 @@ impl PackageKind {
         match self {
             Self::Runtime => "runtime",
             Self::Model => "model",
+            Self::Lora => "lora",
         }
     }
 }
@@ -454,7 +562,7 @@ pub fn migrate(connection: &Connection) -> Result<(), String> {
         .execute_batch(
             "CREATE TABLE IF NOT EXISTS package_installations (
                package_id TEXT PRIMARY KEY,
-               kind TEXT NOT NULL CHECK (kind IN ('runtime', 'model')),
+               kind TEXT NOT NULL CHECK (kind IN ('runtime', 'model', 'lora')),
                name TEXT NOT NULL,
                description TEXT NOT NULL,
                target_version TEXT NOT NULL,
@@ -497,6 +605,57 @@ pub fn migrate(connection: &Connection) -> Result<(), String> {
     connection
         .execute(
             "INSERT OR IGNORE INTO schema_migrations(version) VALUES (4)",
+            [],
+        )
+        .map_err(|error| error.to_string())?;
+    let schema: String = connection
+        .query_row(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'package_installations'",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|error| error.to_string())?;
+    if !schema.contains("'lora'") {
+        let transaction = connection
+            .unchecked_transaction()
+            .map_err(|error| error.to_string())?;
+        transaction
+            .execute_batch(
+                "CREATE TABLE package_installations_v7 (
+                   package_id TEXT PRIMARY KEY,
+                   kind TEXT NOT NULL CHECK (kind IN ('runtime', 'model', 'lora')),
+                   name TEXT NOT NULL,
+                   description TEXT NOT NULL,
+                   target_version TEXT NOT NULL,
+                   installed_version TEXT,
+                   status TEXT NOT NULL DEFAULT 'not_installed',
+                   progress INTEGER NOT NULL DEFAULT 0 CHECK (progress BETWEEN 0 AND 100),
+                   bytes_downloaded INTEGER NOT NULL DEFAULT 0 CHECK (bytes_downloaded >= 0),
+                   size_bytes INTEGER NOT NULL CHECK (size_bytes > 0),
+                   artifact_path TEXT,
+                   install_path TEXT,
+                   error_message TEXT,
+                   recommended INTEGER NOT NULL DEFAULT 0,
+                   manifest_json TEXT NOT NULL,
+                   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                 );
+                 INSERT INTO package_installations_v7
+                   (package_id, kind, name, description, target_version, installed_version,
+                    status, progress, bytes_downloaded, size_bytes, artifact_path,
+                    install_path, error_message, recommended, manifest_json, updated_at)
+                   SELECT package_id, kind, name, description, target_version, installed_version,
+                          status, progress, bytes_downloaded, size_bytes, artifact_path,
+                          install_path, error_message, recommended, manifest_json, updated_at
+                   FROM package_installations;
+                 DROP TABLE package_installations;
+                 ALTER TABLE package_installations_v7 RENAME TO package_installations;",
+            )
+            .map_err(|error| error.to_string())?;
+        transaction.commit().map_err(|error| error.to_string())?;
+    }
+    connection
+        .execute(
+            "INSERT OR IGNORE INTO schema_migrations(version) VALUES (7)",
             [],
         )
         .map_err(|error| error.to_string())?;
@@ -565,7 +724,7 @@ fn from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ManagedPackage> {
     let manifest_json: String = row.get(15)?;
     let spec: PackageSpec =
         serde_json::from_str(&manifest_json).map_err(|_| rusqlite::Error::InvalidQuery)?;
-    let source_url = if spec.kind == PackageKind::Model {
+    let source_url = if matches!(spec.kind, PackageKind::Model | PackageKind::Lora) {
         spec.artifact
             .url
             .split_once("/resolve/")
@@ -582,6 +741,7 @@ fn from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ManagedPackage> {
         kind: match kind.as_str() {
             "runtime" => PackageKind::Runtime,
             "model" => PackageKind::Model,
+            "lora" => PackageKind::Lora,
             _ => return Err(rusqlite::Error::InvalidQuery),
         },
         name: row.get(2)?,
@@ -816,6 +976,68 @@ mod tests {
                 .url
                 .contains("74f22583400d259bf424819e11027c17933efe54")
         }));
+        let loras: Vec<_> = manifest
+            .packages
+            .iter()
+            .filter(|package| package.kind == PackageKind::Lora)
+            .collect();
+        assert_eq!(loras.len(), 4);
+        assert!(loras.iter().all(|package| {
+            package.acquisition == ModelAcquisition::UpstreamDownload
+                && package.requirements.is_empty()
+                && package.artifact.file_name == "adapter_model.safetensors"
+                && package.artifacts().count() >= 2
+        }));
+    }
+
+    #[test]
+    fn migrates_existing_model_rows_to_lora_capable_schema() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY);
+             CREATE TABLE package_installations (
+               package_id TEXT PRIMARY KEY,
+               kind TEXT NOT NULL CHECK (kind IN ('runtime', 'model')),
+               name TEXT NOT NULL, description TEXT NOT NULL,
+               target_version TEXT NOT NULL, installed_version TEXT,
+               status TEXT NOT NULL DEFAULT 'not_installed',
+               progress INTEGER NOT NULL DEFAULT 0,
+               bytes_downloaded INTEGER NOT NULL DEFAULT 0,
+               size_bytes INTEGER NOT NULL,
+               install_path TEXT, error_message TEXT,
+               recommended INTEGER NOT NULL DEFAULT 0,
+               manifest_json TEXT NOT NULL,
+               updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+               artifact_path TEXT
+             );
+             INSERT INTO package_installations
+               (package_id, kind, name, description, target_version, installed_version,
+                status, progress, bytes_downloaded, size_bytes, install_path,
+                recommended, manifest_json, artifact_path)
+             VALUES ('old-model', 'model', 'Old', 'Existing', '32', '32',
+                     'installed', 100, 123, 123, 'C:/models/old', 1, '{}', 'C:/cache/old');",
+            )
+            .unwrap();
+        migrate(&connection).unwrap();
+        let row: (String, String, String) = connection.query_row(
+            "SELECT kind, install_path, artifact_path FROM package_installations WHERE package_id = 'old-model'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        ).unwrap();
+        assert_eq!(
+            row,
+            (
+                "model".into(),
+                "C:/models/old".into(),
+                "C:/cache/old".into()
+            )
+        );
+        connection.execute(
+            "INSERT INTO package_installations (package_id, kind, name, description, target_version, size_bytes, manifest_json)
+             VALUES ('test-lora', 'lora', 'LoRA', 'Adapter', '1', 1, '{}')",
+            [],
+        ).unwrap();
     }
 
     #[test]
@@ -959,7 +1181,7 @@ mod tests {
         let v32 = get(&connection, STANDARD_MODEL_ID).unwrap().unwrap();
         assert_eq!(v32.status, PackageStatus::Installed);
         assert_eq!(v32.install_path.as_deref(), Some("C:\\models\\v32"));
-        assert_eq!(list(&connection).unwrap().len(), 5);
+        assert_eq!(list(&connection).unwrap().len(), 9);
     }
 
     #[test]
