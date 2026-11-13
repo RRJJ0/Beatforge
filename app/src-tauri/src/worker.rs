@@ -1,5 +1,5 @@
 use crate::{
-    build_paths, formal_worker, jobs, open_database,
+    build_paths, formal_worker, jobs, open_database, process_utils,
     protocol::{
         PROTOCOL_VERSION, StartJobInput, WorkerCancelCommand, WorkerEvent, WorkerStartCommand,
         parse_worker_event,
@@ -195,14 +195,13 @@ fn wait_for_exit(child: &mut Child, timeout: Duration) -> bool {
 fn force_stop_process_tree(child: &mut Child) {
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
         let mut taskkill = Command::new("taskkill");
         taskkill
             .args(["/PID", &child.id().to_string(), "/T", "/F"])
-            .creation_flags(0x0800_0000)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
+        process_utils::hide_console(&mut taskkill);
         let _ = taskkill.status();
     }
     let _ = child.kill();
@@ -282,11 +281,7 @@ fn spawn_worker(app: &AppHandle, id: String, input: StartJobInput) -> Result<Act
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            process.creation_flags(0x0800_0000);
-        }
+        process_utils::hide_console(&mut process);
         let start_command = WorkerStartCommand {
             protocol_version: PROTOCOL_VERSION,
             message_type: "start_job".into(),

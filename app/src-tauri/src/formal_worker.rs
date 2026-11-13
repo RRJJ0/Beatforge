@@ -1,4 +1,7 @@
-use crate::protocol::{MAX_MESSAGE_BYTES, PROTOCOL_VERSION};
+use crate::{
+    process_utils,
+    protocol::{MAX_MESSAGE_BYTES, PROTOCOL_VERSION},
+};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -86,11 +89,7 @@ pub fn production_process(python: &Path, runtime_root: &Path) -> Result<Command,
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        process.creation_flags(0x0800_0000);
-    }
+    process_utils::hide_console(&mut process);
     Ok(process)
 }
 

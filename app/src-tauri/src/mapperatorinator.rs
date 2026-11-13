@@ -1,4 +1,4 @@
-use crate::{downloads, mapperatorinator_lock, packages::PackageArtifact};
+use crate::{downloads, mapperatorinator_lock, packages::PackageArtifact, process_utils};
 use flate2::read::GzDecoder;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -39,8 +39,10 @@ fn unique_suffix() -> String {
 }
 
 fn run_python(python: &Path, args: &[&str], label: &str) -> Result<String, String> {
-    let output = Command::new(python)
-        .args(args)
+    let mut command = Command::new(python);
+    command.args(args);
+    process_utils::hide_console(&mut command);
+    let output = command
         .output()
         .map_err(|error| format!("Failed to start {label}: {error}"))?;
     if !output.status.success() {

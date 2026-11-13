@@ -28,6 +28,7 @@ mod models;
 mod osu_integration;
 mod packages;
 mod preview;
+mod process_utils;
 mod protocol;
 mod request_adapter;
 mod runtime;
@@ -639,10 +640,10 @@ pub(crate) fn open_database(app: &AppHandle) -> Result<(Connection, AppPaths), S
 }
 
 fn query_nvidia_smi(query: &str) -> Option<String> {
-    let output = Command::new("nvidia-smi")
-        .args([query, "--format=csv,noheader,nounits"])
-        .output()
-        .ok()?;
+    let mut command = Command::new("nvidia-smi");
+    command.args([query, "--format=csv,noheader,nounits"]);
+    process_utils::hide_console(&mut command);
+    let output = command.output().ok()?;
     if !output.status.success() {
         return None;
     }

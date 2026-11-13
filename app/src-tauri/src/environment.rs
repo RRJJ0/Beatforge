@@ -1,4 +1,4 @@
-use crate::{gpu_compatibility, mapperatorinator};
+use crate::{gpu_compatibility, mapperatorinator, process_utils};
 use serde::{Deserialize, Serialize};
 use std::{
     path::{Path, PathBuf},
@@ -160,8 +160,10 @@ fn missing(error: impl Into<String>) -> ComponentDiagnostic {
 }
 
 fn run_python(python: &Path, args: &[&str]) -> Result<String, String> {
-    let output = Command::new(python)
-        .args(args)
+    let mut command = Command::new(python);
+    command.args(args);
+    process_utils::hide_console(&mut command);
+    let output = command
         .output()
         .map_err(|error| format!("Failed to start {}: {error}", python.display()))?;
     if !output.status.success() {

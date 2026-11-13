@@ -1,4 +1,4 @@
-use crate::install_recovery;
+use crate::{install_recovery, process_utils};
 use flate2::read::GzDecoder;
 use serde::Serialize;
 use std::{
@@ -46,12 +46,14 @@ pub fn verify_python_runtime(
             executable.display()
         ));
     }
-    let output = Command::new(&executable)
-        .args([
-            "-I",
-            "-c",
-            "import sys; print(sys.version.split()[0]); print(sys.prefix)",
-        ])
+    let mut command = Command::new(&executable);
+    command.args([
+        "-I",
+        "-c",
+        "import sys; print(sys.version.split()[0]); print(sys.prefix)",
+    ]);
+    process_utils::hide_console(&mut command);
+    let output = command
         .output()
         .map_err(|error| format!("Failed to launch private Python runtime: {error}"))?;
     if !output.status.success() {

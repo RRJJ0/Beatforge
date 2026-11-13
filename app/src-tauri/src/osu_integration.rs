@@ -407,11 +407,7 @@ fn hidden(command: &mut Command) {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0800_0000);
-    }
+    crate::process_utils::hide_console(command);
 }
 
 pub fn reveal_artifact(artifact: &Path) -> Result<(), String> {
