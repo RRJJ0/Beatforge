@@ -66,6 +66,7 @@ function time(ms: number) {
             <strong>{{ job.title }} · {{ job.artist }}</strong>
             <span class="comparison-id">{{ job.id }}</span>
             <NTag size="small">{{ job.model }}</NTag>
+            <NTag v-if="job.lora" size="small" type="info">LoRA: {{ job.lora }}</NTag>
             <NTag size="small" :type="job.status === 'completed' ? 'success' : 'warning'">
               {{ t(`status.${job.status}` as 'status.completed') }}
             </NTag>

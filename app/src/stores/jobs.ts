@@ -192,9 +192,9 @@ export const useJobsStore = defineStore('jobs', () => {
     return job
   }
 
-  async function compareJobModel(id: string, targetModel: string) {
+  async function compareJobModel(id: string, targetModel: string, targetLora: string | null = null) {
     if (!desktop) throw new Error('Model comparison is available in the desktop app.')
-    const job = await compareDesktopJobModel(id, targetModel)
+    const job = await compareDesktopJobModel(id, targetModel, targetLora)
     upsert(job)
     return job
   }

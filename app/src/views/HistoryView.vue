@@ -27,6 +27,7 @@ import { usePackagesStore } from '@/stores/packages'
 import JobPreviewModal from '@/components/JobPreviewModal.vue'
 import JobComparisonModal from '@/components/JobComparisonModal.vue'
 import { useI18n } from '@/i18n'
+import { compatibleLora } from '@/utils/loraCompatibility'
 import type { GenerationJob, JobStatus } from '@/types'
 import {
   importDesktopJobOutput,
@@ -67,6 +68,7 @@ const comparisonSetupVisible = ref(false)
 const comparisonSourceId = ref<string | null>(null)
 const comparisonTargetId = ref<string | null>(null)
 const targetModel = ref<string | null>(null)
+const targetLora = ref('')
 const creatingComparison = ref(false)
 const { t } = useI18n()
 const comparisonSource = computed(() =>
@@ -80,13 +82,37 @@ const resultSource = computed(() =>
 )
 const comparisonOptions = computed(() =>
   packageStore.models
-    .filter((item) => item.id !== comparisonSource.value?.model)
     .map((item) => ({
       label: `${item.name} · ${item.status === 'installed' ? t('common.ready') : item.status}`,
       value: item.id,
       disabled: item.status !== 'installed' || item.installedVersion !== item.targetVersion,
     })),
 )
+const comparisonLoraOptions = computed(() => [
+  { label: t('generate.noLora'), value: '', disabled: false },
+  ...packageStore.loras
+    .filter((item) => targetModel.value && compatibleLora(item.id, targetModel.value))
+    .map((item) => ({
+      label: `${item.name} · ${item.status === 'installed' ? t('common.ready') : item.status}`,
+      value: item.id,
+      disabled: item.status !== 'installed' || item.installedVersion !== item.targetVersion,
+    })),
+])
+const canCreateComparison = computed(() =>
+  Boolean(targetModel.value &&
+    comparisonOptions.value.some((item) => item.value === targetModel.value && !item.disabled) &&
+    comparisonLoraOptions.value.some((item) => item.value === targetLora.value && !item.disabled) &&
+    (targetModel.value !== comparisonSource.value?.model || targetLora.value !== (comparisonSource.value?.lora ?? ''))),
+)
+const hasComparisonChoice = computed(() =>
+  comparisonOptions.value.some((item) => !item.disabled && item.value !== comparisonSource.value?.model) ||
+  (comparisonOptions.value.some((item) => !item.disabled && item.value === comparisonSource.value?.model) &&
+    (Boolean(comparisonSource.value?.lora) || packageStore.loras.some((item) =>
+      item.status === 'installed' && item.installedVersion === item.targetVersion &&
+      compatibleLora(item.id, comparisonSource.value?.model ?? '') &&
+      item.id !== comparisonSource.value?.lora))),
+)
+watch(targetModel, () => { targetLora.value = '' })
 
 const statusType = {
   running: 'info',
@@ -218,7 +244,9 @@ function canCompare(job: GenerationJob) {
 
 function openComparisonSetup(job: GenerationJob) {
   comparisonSourceId.value = job.id
-  targetModel.value = comparisonOptions.value.find((item) => !item.disabled)?.value ?? null
+  targetModel.value = comparisonOptions.value.find((item) => !item.disabled && item.value !== job.model)?.value
+    ?? comparisonOptions.value.find((item) => !item.disabled)?.value ?? null
+  targetLora.value = ''
   comparisonSetupVisible.value = true
 }
 
@@ -227,10 +255,10 @@ function onComparisonVisible(show: boolean) {
 }
 
 async function createComparison() {
-  if (!comparisonSourceId.value || !targetModel.value) return
+  if (!comparisonSourceId.value || !targetModel.value || !canCreateComparison.value) return
   creatingComparison.value = true
   try {
-    const job = await jobsStore.compareJobModel(comparisonSourceId.value, targetModel.value)
+    const job = await jobsStore.compareJobModel(comparisonSourceId.value, targetModel.value, targetLora.value || null)
     comparisonSetupVisible.value = false
     comparisonTargetId.value = job.id
     message.success(t('history.comparisonCreated', { id: job.id }))
@@ -399,7 +427,7 @@ function openPreview(jobId: string) {
                 >
               </div>
             </div>
-            <span class="secondary model-name">{{ job.model }}</span>
+            <span class="secondary model-name">{{ job.model }}<br v-if="job.lora" /><small v-if="job.lora">LoRA: {{ job.lora }}</small></span>
             <span class="secondary">{{ formatJobDate(job.createdAt) }}</span>
             <div class="row-actions">
               <NButton
@@ -523,13 +551,15 @@ function openPreview(jobId: string) {
         :options="comparisonOptions"
         :placeholder="t('history.selectModel')"
       />
-      <p v-if="!comparisonOptions.some((item) => !item.disabled)">
+      <p>{{ t('generate.lora') }}</p>
+      <NSelect v-model:value="targetLora" :options="comparisonLoraOptions" :aria-label="t('generate.lora')" />
+      <p v-if="!hasComparisonChoice">
         {{ t('history.noComparisonModels') }}
       </p>
       <p class="comparison-caution">{{ t('history.compatibilityNote') }}</p>
       <NButton
         type="primary"
-        :disabled="!targetModel"
+        :disabled="!canCreateComparison"
         :loading="creatingComparison"
         @click="createComparison"
       >
@@ -627,6 +657,11 @@ function openPreview(jobId: string) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.model-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
 }
 .map-copy .missing-output {
   color: #d03050;

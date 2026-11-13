@@ -14,7 +14,7 @@ use std::{
 };
 
 const WORKER_SOURCE: &str = include_str!("../resources/python/beatforge_worker.py");
-const WORKER_VERSION: &str = "16";
+const WORKER_VERSION: &str = "17";
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(90);
 const MAX_STDERR_BYTES: usize = 256 * 1024;
 
@@ -280,11 +280,11 @@ mod tests {
     #[test]
     fn parses_versioned_health_message() {
         let health = parse_health(
-            r#"{"type":"health","protocol_version":2,"worker_version":"16","ready":true,"python_version":"3.10.21","python_executable":"python.exe","pytorch_version":"2.10.0","cuda_available":true,"gpu_name":"GPU","ffmpeg_version":"7.0","ffmpeg_executable":"ffmpeg.exe","mapperatorinator_commit":"abc","model_id":"mapperatorinator-v32-standard","model_version":"32.test","model_source":"https://huggingface.co/OliBomby/Mapperatorinator-v32/tree/test","model_path":"model","errors":[]}"#,
+            r#"{"type":"health","protocol_version":2,"worker_version":"17","ready":true,"python_version":"3.10.21","python_executable":"python.exe","pytorch_version":"2.10.0","cuda_available":true,"gpu_name":"GPU","ffmpeg_version":"7.0","ffmpeg_executable":"ffmpeg.exe","mapperatorinator_commit":"abc","model_id":"mapperatorinator-v32-standard","model_version":"32.test","model_source":"https://huggingface.co/OliBomby/Mapperatorinator-v32/tree/test","model_path":"model","errors":[]}"#,
         )
         .unwrap();
         assert!(health.ready);
-        assert_eq!(health.worker_version, "16");
+        assert_eq!(health.worker_version, "17");
         assert_eq!(
             health.model_id.as_deref(),
             Some("mapperatorinator-v32-standard")

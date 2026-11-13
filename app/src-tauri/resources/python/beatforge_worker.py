@@ -25,12 +25,30 @@ import zipfile
 
 
 PROTOCOL_VERSION = 2
-WORKER_VERSION = "16"
+WORKER_VERSION = "17"
 MODEL_CONFIGS = {
     "mapperatorinator-v30-standard": ("v30", "Tiger14n/ropewhisper-small", 768),
     "mapperatorinator-v31-standard": ("v31", "Tiger14n/ropewhisper-small", 768),
     "mapperatorinator-v32-mini-standard": ("v32-mini", "OliBomby/varwhisper-base", 512),
     "mapperatorinator-v32-standard": ("v32", "OliBomby/varwhisper-small", 768),
+}
+LORA_CONFIGS = {
+    "mapperatorinator-v30-lora-2025": (
+        "mapperatorinator-v30-standard", "Mapperatorinator-v30-LoRA-2025", "f6e6dd796989ebf031d958f2cd24bec6261eadd4",
+        {"adapter_config.json": (1039, "d77094e1682f067abe911997dfeef0d7384fcc99bb6d05763c0153024be16dc7"), "adapter_model.safetensors": (56667576, "a5fb086e03bab9f9f173d8bdba153df3a9dea0508f40a4a18172a43e38fada95")},
+    ),
+    "mapperatorinator-v30-lora-kroytz": (
+        "mapperatorinator-v30-standard", "Mapperatorinator-v30-LoRA-Kroytz", "ae24b94087051574267571ff73b5c74c751838a7",
+        {"adapter_config.json": (998, "3c320fe6b137951b200b1fb0dc913c4354d8f0e07b8fa5c854b43fef35229fc0"), "adapter_model.safetensors": (56667576, "36da19755e486adee4c0bfa689bbc87605566d5c00e75bc42fc62c6b666ef43c")},
+    ),
+    "mapperatorinator-v32-lora-voxell": (
+        "mapperatorinator-v32-standard", "Mapperatorinator-v32-LoRA-Voxell", "39b5408d39bf702068c71b93feda41713674bb32",
+        {"adapter_config.json": (1102, "a642a34ea65f05713eef681d161fd979b241e108a66a01c3b2e85c9e38ed5874"), "adapter_model.safetensors": (95583184, "69f235b453f26c882d621b52c6c92e23d951fae25374e80ed2c9a70a356f4537"), "mapperatorinator_lora_metadata.json": (71, "696cd9fb8fc18af523fca1d048d75a0c83aaaaf78a4af33d030bd9c6e89d426a")},
+    ),
+    "mapperatorinator-v32-lora-kroytz": (
+        "mapperatorinator-v32-standard", "Mapperatorinator-v32-LoRA-Kroytz", "c3f4197344834a48de4b4bc3b884b7037acb67ac",
+        {"adapter_config.json": (1073, "90bd3cb98f52093b472fc24d667907d64b645e283b4b124de6b233ddb52c3c0a"), "adapter_model.safetensors": (44851864, "a74106a0d80263ec65ce4fa4fdb8a70655ec58a1310e2dec716b5e08f8882b62"), "mapperatorinator_lora_metadata.json": (85, "e191422b266103564770e1a44f2fcbfa7bd084147438f76260ef87fa0abd02ce")},
+    ),
 }
 PUBLIC_BEATMAP_TAGS = "Beatforge AI mapperatorinator"
 NEGATIVE_DESCRIPTOR_CFG_SCALE = 1.5
@@ -605,6 +623,53 @@ def resolve_model_identity(command: dict[str, Any]) -> tuple[str, str, str, str]
     return model_id, version, source, config_name
 
 
+def require_managed_model_path(command: dict[str, Any], model_id: str, version: str) -> Path:
+    model_path = require_path(command.get("model_path"), "model_path", directory=True)
+    models_root = require_path(command.get("models_root"), "models_root", directory=True)
+    if model_path != models_root / model_id / version:
+        raise ValueError("model_path is outside the pinned managed package")
+    return model_path
+
+
+def resolve_lora_identity(command: dict[str, Any], model_id: str, model_path: Path) -> tuple[Path | None, dict[str, str] | None]:
+    lora_id = command.get("lora_id")
+    if lora_id is None:
+        if any(command.get(field) is not None for field in ("lora_path", "lora_version", "lora_source")):
+            raise ValueError("LoRA identity is incomplete")
+        return None, None
+    if not isinstance(lora_id, str) or lora_id not in LORA_CONFIGS:
+        raise ValueError("Unknown or unsupported managed LoRA ID")
+    base_id, repository, revision, files = LORA_CONFIGS[lora_id]
+    if model_id != base_id:
+        raise ValueError("LoRA is incompatible with the selected base model")
+    expected_version = f"{lora_id.removeprefix('mapperatorinator-v').replace('-lora-', '-')}.{revision[:8]}"
+    expected_source = f"https://huggingface.co/OliBomby/{repository}/tree/{revision}"
+    if command.get("lora_version") != expected_version or command.get("lora_source") != expected_source:
+        raise ValueError("LoRA version or source differs from the pinned catalog")
+    lora_path = require_path(command.get("lora_path"), "lora_path", directory=True)
+    expected_path = model_path.parent.parent / lora_id / expected_version
+    if lora_path != expected_path or expected_path.is_symlink():
+        raise ValueError("LoRA path is outside the pinned managed package")
+    for name, (size, sha256) in files.items():
+        path = lora_path / name
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"Managed LoRA is missing regular file {name}")
+        actual = file_summary(path)
+        if actual["size_bytes"] != size or actual["sha256"] != sha256:
+            raise ValueError(f"Managed LoRA failed verification: {name}")
+    config = json.loads((lora_path / "adapter_config.json").read_text("utf-8"))
+    if config.get("peft_type") != "LORA":
+        raise ValueError("Managed LoRA has an unsupported adapter type")
+    expected_base = "OliBomby/Mapperatorinator-v30" if model_id == "mapperatorinator-v30-standard" else "OliBomby/Mapperatorinator-v32"
+    if config.get("base_model_name_or_path") not in (expected_base, "" if lora_id == "mapperatorinator-v32-lora-kroytz" else expected_base):
+        raise ValueError("Managed LoRA config does not match its base model")
+    if model_id == "mapperatorinator-v32-standard":
+        metadata = json.loads((lora_path / "mapperatorinator_lora_metadata.json").read_text("utf-8"))
+        if metadata.get("ckpt_subfolders") != ["gamemode=0"]:
+            raise ValueError("Managed LoRA is not pinned to osu!standard checkpoint")
+    return lora_path, {"package": lora_id, "version": expected_version, "source": expected_source}
+
+
 def health_check(command: dict[str, Any]) -> int:
     errors: list[str] = []
     source_path = normalized_path(command.get("source_path"))
@@ -783,6 +848,8 @@ def run_inference(command: dict[str, Any], job_id: str) -> tuple[Path, dict[str,
     if source_marker.get("sourceCommit") != source_commit:
         raise ValueError("source_path does not match source_commit")
     model_id, model_version, model_source, config_name = resolve_model_identity(command)
+    model_path = require_managed_model_path(command, model_id, model_version)
+    lora_path, lora_identity = resolve_lora_identity(command, model_id, model_path)
     if reference_value is not None and config_name != "v32":
         raise ValueError("Reference timing is not yet verified for this model")
     missing_model_files = [
@@ -962,7 +1029,11 @@ def run_inference(command: dict[str, Any], job_id: str) -> tuple[Path, dict[str,
         # the legacy spelling for bf16 mode; compile_args will safely
         # fall back to fp32 on GPUs without native bf16 support.
         args.precision = "bf16" if config["precision"] == "fp16" else config["precision"]
-        args.lora_path = None
+        args.lora_path = str(lora_path) if lora_path is not None else None
+        if command.get("lora_id") == "mapperatorinator-v32-lora-voxell":
+            if not hasattr(args, "year"):
+                raise RuntimeError("V32 Voxell requires a year setting that this inference config lacks")
+            args.year = None
         args.add_to_beatmap = False
         args.overwrite_reference_beatmap = False
         args.export_osz = True
@@ -1008,6 +1079,7 @@ def run_inference(command: dict[str, Any], job_id: str) -> tuple[Path, dict[str,
         "hitsounded": args.hitsounded,
         "device": args.device,
         "precision": args.precision,
+        "year": getattr(args, "year", None),
         "repair_generated_output": config["repair_generated_output"],
         "generate_positions": args.generate_positions,
         "export_osz": args.export_osz,
@@ -1031,6 +1103,7 @@ def run_inference(command: dict[str, Any], job_id: str) -> tuple[Path, dict[str,
         with contextlib.redirect_stdout(sys.stderr):
             model_key = (
                 args.model_path,
+                args.lora_path,
                 args.device,
                 args.precision,
                 args.attn_implementation,
@@ -1047,7 +1120,7 @@ def run_inference(command: dict[str, Any], job_id: str) -> tuple[Path, dict[str,
                     use_server=False,
                     precision=args.precision,
                     attn_implementation=args.attn_implementation,
-                    lora_path=None,
+                    lora_path=args.lora_path,
                     gamemode=args.gamemode,
                     auto_select_gamemode_model=False,
                     fast_decoder_loop=args.fast_decoder_loop,
@@ -1135,6 +1208,7 @@ def run_inference(command: dict[str, Any], job_id: str) -> tuple[Path, dict[str,
         "model_id": model_id,
         "model_version": model_version,
         "model_source": model_source,
+        "lora": lora_identity,
         "worker_version": WORKER_VERSION,
         "parameters": effective_parameters,
         "settings": resolved_settings,
@@ -1154,6 +1228,7 @@ def run_inference(command: dict[str, Any], job_id: str) -> tuple[Path, dict[str,
             "version": model_version,
             "source": model_source,
         },
+        "lora": lora_identity,
         "runtime": runtime,
         "parameters": effective_parameters,
         "settings": resolved_settings,
@@ -1429,6 +1504,13 @@ def start_job(command: dict[str, Any]) -> int:
             configs = [command.get("config")]
         if len(configs) > 8 or any(not isinstance(config, dict) for config in configs):
             raise ValueError("start_job requires 1 to 8 difficulty configs")
+        model_id, model_version, _, _ = resolve_model_identity(command)
+        model_path = require_managed_model_path(command, model_id, model_version)
+        resolve_lora_identity(
+            command,
+            model_id,
+            model_path,
+        )
 
         if len(configs) == 1:
             result_path, provenance = run_inference(command, job_id)
@@ -1542,6 +1624,9 @@ def start_job(command: dict[str, Any]) -> int:
                 "model_id": command.get("model_id"),
                 "model_version": command.get("model_version"),
                 "model_source": command.get("model_source"),
+                "lora_id": command.get("lora_id"),
+                "lora_version": command.get("lora_version"),
+                "lora_source": command.get("lora_source"),
                 "worker_version": WORKER_VERSION,
                 "difficulties": [record.get("provenance", {}).get("reproduction_key") for record in difficulty_records],
             }

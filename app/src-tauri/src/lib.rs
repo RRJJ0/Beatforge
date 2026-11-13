@@ -1198,6 +1198,91 @@ fn pin_job_model(
     Ok(package)
 }
 
+fn pin_job_lora(
+    connection: &Connection,
+    paths: &AppPaths,
+    input: &mut protocol::StartJobInput,
+    new_request: bool,
+) -> Result<Option<packages::ManagedPackage>, String> {
+    let Some(lora_id) = input.lora.as_deref() else {
+        if input.lora_version.is_some() || input.lora_source.is_some() {
+            return Err("LoRA version and source require a LoRA package ID".into());
+        }
+        return Ok(None);
+    };
+    let manifest = packages::builtin_manifest();
+    let spec = manifest
+        .packages
+        .iter()
+        .find(|spec| spec.kind == packages::PackageKind::Lora && spec.id == lora_id)
+        .ok_or_else(|| "Unknown or unsupported managed LoRA ID".to_string())?;
+    let (base_id, base_revision) = packages::lora_compatible_base(lora_id)
+        .ok_or_else(|| "LoRA compatibility information is unavailable".to_string())?;
+    let base_spec = manifest
+        .packages
+        .iter()
+        .find(|spec| spec.kind == packages::PackageKind::Model && spec.id == input.model)
+        .ok_or_else(|| "Unknown or unsupported managed model ID".to_string())?;
+    if input.model != base_id || !base_spec.artifact.url.contains(&base_revision) {
+        return Err(format!(
+            "LoRA {lora_id} is not compatible with model {}",
+            input.model
+        ));
+    }
+    if let Some(version) = &input.lora_version {
+        if version != &spec.version {
+            return Err(format!("LoRA {lora_id} version {version} is unavailable"));
+        }
+    } else if !new_request {
+        return Err("Saved job has no pinned LoRA version".into());
+    }
+    let package = packages::get(connection, lora_id)?
+        .ok_or_else(|| format!("LoRA {lora_id} is not in the managed catalog"))?;
+    let source = package
+        .source_url
+        .as_deref()
+        .ok_or_else(|| "Managed LoRA source is unavailable".to_string())?;
+    if let Some(saved_source) = &input.lora_source {
+        if saved_source != source {
+            return Err("Saved job LoRA source differs from the pinned catalog source".into());
+        }
+    } else if !new_request {
+        return Err("Saved job has no pinned LoRA source".into());
+    }
+    if package.status != packages::PackageStatus::Installed
+        || package.installed_version.as_deref() != Some(spec.version.as_str())
+    {
+        return Err(format!(
+            "LoRA {lora_id} is not installed at its pinned version"
+        ));
+    }
+    let installed = PathBuf::from(
+        package
+            .install_path
+            .as_deref()
+            .ok_or_else(|| "Installed LoRA has no managed path".to_string())?,
+    );
+    let root = Path::new(&paths.models)
+        .canonicalize()
+        .map_err(|error| format!("Cannot resolve managed model root: {error}"))?;
+    let actual = installed
+        .canonicalize()
+        .map_err(|error| format!("Installed LoRA path is unavailable: {error}"))?;
+    let expected = root
+        .join(&spec.id)
+        .join(&spec.version)
+        .canonicalize()
+        .map_err(|error| format!("Pinned LoRA path is unavailable: {error}"))?;
+    if !actual.starts_with(&root) || actual != expected {
+        return Err("Installed LoRA path is outside the pinned managed package".into());
+    }
+    models::verify_model(&actual, spec)
+        .map_err(|error| format!("LoRA {lora_id} failed verification: {error}"))?;
+    input.lora_version = Some(spec.version.clone());
+    input.lora_source = Some(source.to_string());
+    Ok(Some(package))
+}
+
 #[cfg(test)]
 mod model_selection_tests {
     use super::*;
@@ -1214,7 +1299,8 @@ mod model_selection_tests {
         }))
         .unwrap();
         let changed =
-            input_for_comparison(original.clone(), "mapperatorinator-v32-mini-standard").unwrap();
+            input_for_comparison(original.clone(), "mapperatorinator-v32-mini-standard", None)
+                .unwrap();
         let mut expected = serde_json::to_value(original).unwrap();
         expected["model"] = serde_json::json!("mapperatorinator-v32-mini-standard");
         expected["modelVersion"] = serde_json::Value::Null;
@@ -1223,9 +1309,81 @@ mod model_selection_tests {
         assert!(
             input_for_comparison(
                 serde_json::from_value(expected).unwrap(),
-                "mapperatorinator-v32-mini-standard"
+                "mapperatorinator-v32-mini-standard",
+                None
             )
             .is_err()
+        );
+        let mut with_lora: protocol::StartJobInput = serde_json::from_value(serde_json::json!({
+            "title": "Song", "artist": "Artist", "audioFile": "song.wav",
+            "model": packages::STANDARD_MODEL_ID, "difficulty": 4.5,
+            "lora": "mapperatorinator-v32-lora-voxell",
+            "loraVersion": "32-voxell.old", "loraSource": "https://example.test/lora"
+        }))
+        .unwrap();
+        with_lora = input_for_comparison(with_lora, "mapperatorinator-v30-standard", None).unwrap();
+        assert!(
+            with_lora.lora.is_none()
+                && with_lora.lora_version.is_none()
+                && with_lora.lora_source.is_none()
+        );
+        let base_vs_lora = input_for_comparison(
+            with_lora,
+            "mapperatorinator-v30-standard",
+            Some("mapperatorinator-v30-lora-2025".into()),
+        )
+        .unwrap();
+        assert_eq!(
+            base_vs_lora.lora.as_deref(),
+            Some("mapperatorinator-v30-lora-2025")
+        );
+    }
+
+    #[test]
+    fn rejects_unknown_incompatible_and_uninstalled_loras() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch("CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY);")
+            .unwrap();
+        packages::migrate(&connection).unwrap();
+        packages::sync_manifest(&connection, &packages::builtin_manifest()).unwrap();
+        let paths = AppPaths {
+            root: String::new(),
+            models: String::new(),
+            runtime: String::new(),
+            cache: String::new(),
+            logs: String::new(),
+            jobs: String::new(),
+            database: String::new(),
+        };
+        let mut input: protocol::StartJobInput = serde_json::from_value(serde_json::json!({
+            "title": "Song", "artist": "Artist", "audioFile": "song.wav",
+            "model": "mapperatorinator-v31-standard", "difficulty": 4.5,
+            "lora": "mapperatorinator-v30-lora-2025"
+        }))
+        .unwrap();
+        assert!(
+            pin_job_lora(&connection, &paths, &mut input, true)
+                .unwrap_err()
+                .contains("not compatible")
+        );
+        input.model = "mapperatorinator-v30-standard".into();
+        assert!(
+            pin_job_lora(&connection, &paths, &mut input, true)
+                .unwrap_err()
+                .contains("not installed")
+        );
+        input.lora_version = Some("30-2025.old".into());
+        assert!(
+            pin_job_lora(&connection, &paths, &mut input, false)
+                .unwrap_err()
+                .contains("unavailable")
+        );
+        input.lora = Some("untrusted-lora".into());
+        assert!(
+            pin_job_lora(&connection, &paths, &mut input, true)
+                .unwrap_err()
+                .contains("Unknown")
         );
     }
 
@@ -1303,6 +1461,7 @@ fn build_production_request(
     let (connection, paths) = open_database(app)?;
     let mut pinned_input = input.clone();
     let model = pin_job_model(&connection, &paths, &mut pinned_input, false)?;
+    let lora = pin_job_lora(&connection, &paths, &mut pinned_input, false)?;
     let model_path = model
         .install_path
         .as_deref()
@@ -1326,6 +1485,13 @@ fn build_production_request(
         model_source: model
             .source_url
             .ok_or_else(|| "Managed model source is unavailable".to_string())?,
+        lora_path: lora
+            .as_ref()
+            .and_then(|package| package.install_path.as_ref())
+            .map(PathBuf::from),
+        lora_id: lora.as_ref().map(|package| package.id.clone()),
+        lora_version: lora.as_ref().map(|package| package.target_version.clone()),
+        lora_source: lora.as_ref().and_then(|package| package.source_url.clone()),
         device: settings.device,
         precision: settings.precision,
         repair_generated_output: settings.repair_generated_output,
@@ -1345,6 +1511,7 @@ fn create_job(
     validate_job_input(&input)?;
     let (connection, paths) = open_database(&app)?;
     pin_job_model(&connection, &paths, &mut input, true)?;
+    pin_job_lora(&connection, &paths, &mut input, true)?;
     let settings = load_settings_value(&app)?;
     if settings.device == "cuda" {
         let gpu = detect_gpu();
@@ -2264,6 +2431,7 @@ fn retry_job(
     }
     validate_job_input(&input)?;
     pin_job_model(&connection, &paths, &mut input, false)?;
+    pin_job_lora(&connection, &paths, &mut input, false)?;
     worker::cleanup_job_artifacts(&app, &job_id)?;
     jobs::reset_for_retry(&connection, &job_id)?;
     manager.enqueue(job_id, input)
@@ -2289,6 +2457,9 @@ fn regenerate_job(
     pin_job_model(&connection, &paths, &mut input, false).map_err(|error| {
         format!("The source job cannot be regenerated with its original model: {error}")
     })?;
+    pin_job_lora(&connection, &paths, &mut input, false).map_err(|error| {
+        format!("The source job cannot be regenerated with its original LoRA: {error}")
+    })?;
 
     let new_id = next_job_id();
     let record = jobs::insert(&connection, &new_id, &input)?;
@@ -2302,13 +2473,17 @@ fn regenerate_job(
 fn input_for_comparison(
     mut input: protocol::StartJobInput,
     target_model: &str,
+    target_lora: Option<String>,
 ) -> Result<protocol::StartJobInput, String> {
-    if input.model == target_model {
-        return Err("Choose a different model for comparison".into());
+    if input.model == target_model && input.lora == target_lora {
+        return Err("Choose a different model or LoRA for comparison".into());
     }
     input.model = target_model.to_string();
     input.model_version = None;
     input.model_source = None;
+    input.lora = target_lora;
+    input.lora_version = None;
+    input.lora_source = None;
     Ok(input)
 }
 
@@ -2318,6 +2493,7 @@ fn compare_job_model(
     manager: tauri::State<'_, worker::WorkerManager>,
     job_id: String,
     target_model: String,
+    target_lora: Option<String>,
 ) -> Result<jobs::JobRecord, String> {
     let (connection, paths) = open_database(&app)?;
     let source = jobs::get(&connection, &job_id)?
@@ -2333,11 +2509,12 @@ fn compare_job_model(
     }
     let saved = jobs::get_input(&connection, &job_id)?
         .ok_or_else(|| "The source job request is unavailable".to_string())?;
-    let mut input = input_for_comparison(saved, &target_model)?;
+    let mut input = input_for_comparison(saved, &target_model, target_lora)?;
     validate_job_input(&input).map_err(|error| {
         format!("The source job cannot be compared with this model or its source files are missing: {error}")
     })?;
     pin_job_model(&connection, &paths, &mut input, true)?;
+    pin_job_lora(&connection, &paths, &mut input, true)?;
 
     let new_id = next_job_id();
     let record = jobs::insert_comparison(&connection, &new_id, &input, &job_id)?;

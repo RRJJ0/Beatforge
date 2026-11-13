@@ -17,6 +17,7 @@ export interface GenerationProvenance {
     protocol_version: number
   }
   model: { package: string; version: string }
+  lora?: { package: string; version: string; source: string } | null
   runtime: {
     python_version: string
     pytorch_version: string
@@ -137,6 +138,9 @@ export interface GenerationJob {
   model: string
   modelVersion?: string | null
   modelSource?: string | null
+  lora?: string | null
+  loraVersion?: string | null
+  loraSource?: string | null
   difficulty: number
   difficultyCount?: number
   status: JobStatus
@@ -181,6 +185,9 @@ export interface StartJobInput {
   model: string
   modelVersion?: string | null
   modelSource?: string | null
+  lora?: string | null
+  loraVersion?: string | null
+  loraSource?: string | null
   difficulty: number
   difficulties?: DifficultyRequest[]
   gamemode: number

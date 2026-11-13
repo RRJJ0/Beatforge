@@ -177,7 +177,7 @@ function openPreview(jobId: string) {
           </div>
           <div class="job-meta">
             <span class="mono">{{ job.id }}</span
-            ><span>{{ job.model }}</span
+            ><span>{{ job.model }}<template v-if="job.lora"> · LoRA: {{ job.lora }}</template></span
             ><span>{{
               job.difficultyCount && job.difficultyCount > 1
                 ? t('jobs.difficultyCount', { count: job.difficultyCount })

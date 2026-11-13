@@ -55,6 +55,12 @@ pub struct StartJobInput {
     pub model_version: Option<String>,
     #[serde(default)]
     pub model_source: Option<String>,
+    #[serde(default)]
+    pub lora: Option<String>,
+    #[serde(default)]
+    pub lora_version: Option<String>,
+    #[serde(default)]
+    pub lora_source: Option<String>,
     pub difficulty: f64,
     /// Empty for requests created before multi-difficulty beatmap sets.
     #[serde(default)]

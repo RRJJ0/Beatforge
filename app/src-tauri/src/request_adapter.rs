@@ -33,6 +33,10 @@ pub struct AdapterContext {
     pub model_path: PathBuf,
     pub model_version: String,
     pub model_source: String,
+    pub lora_path: Option<PathBuf>,
+    pub lora_id: Option<String>,
+    pub lora_version: Option<String>,
+    pub lora_source: Option<String>,
     pub device: String,
     pub precision: String,
     pub repair_generated_output: bool,
@@ -50,9 +54,14 @@ pub struct ProductionWorkerStartCommand {
     pub source_path: String,
     pub source_commit: String,
     pub model_path: String,
+    pub models_root: String,
     pub model_id: String,
     pub model_version: String,
     pub model_source: String,
+    pub lora_path: Option<String>,
+    pub lora_id: Option<String>,
+    pub lora_version: Option<String>,
+    pub lora_source: Option<String>,
     pub gpu_name: Option<String>,
     pub gpu_memory_total_mb: Option<u64>,
     pub driver_version: Option<String>,
@@ -452,6 +461,47 @@ pub fn build(
     if !missing.is_empty() {
         return Err(format!("Managed model is missing {}", missing.join(", ")));
     }
+    let lora_path = match (
+        &input.lora,
+        &context.lora_path,
+        &context.lora_id,
+        &context.lora_version,
+        &context.lora_source,
+    ) {
+        (None, None, None, None, None) => None,
+        (Some(id), Some(path), Some(resolved_id), Some(version), Some(source)) => {
+            if id != resolved_id
+                || input.lora_version.as_deref() != Some(version.as_str())
+                || input.lora_source.as_deref() != Some(source.as_str())
+                || packages::lora_compatible_base(id)
+                    .as_ref()
+                    .map(|(base, _)| base.as_str())
+                    != Some(input.model.as_str())
+            {
+                return Err("LoRA identity or base-model compatibility changed".into());
+            }
+            let actual = canonical_managed_child(path, &context.models_root, "LoRA package")?;
+            let expected = canonical(
+                &context.models_root.join(id).join(version),
+                "pinned LoRA package",
+            )?;
+            if actual != expected {
+                return Err("LoRA path does not match the pinned managed package".into());
+            }
+            for name in ["adapter_config.json", "adapter_model.safetensors"] {
+                if !actual.join(name).is_file() {
+                    return Err(format!("Managed LoRA is missing {name}"));
+                }
+            }
+            if input.model == packages::STANDARD_MODEL_ID
+                && !actual.join("mapperatorinator_lora_metadata.json").is_file()
+            {
+                return Err("Managed V32 LoRA is missing checkpoint metadata".into());
+            }
+            Some(actual)
+        }
+        _ => return Err("LoRA request is missing a pinned managed package".into()),
+    };
 
     let jobs_root = canonical(&context.jobs_root, "managed jobs root")?;
     let output_path = jobs_root.join(job_id);
@@ -575,9 +625,14 @@ pub fn build(
         source_path: path_string(&source_path),
         source_commit: context.source_commit.clone(),
         model_path: path_string(&model_path),
+        models_root: path_string(&canonical(&context.models_root, "managed model root")?),
         model_id: input.model.clone(),
         model_version: context.model_version.clone(),
         model_source: context.model_source.clone(),
+        lora_path: lora_path.as_deref().map(path_string),
+        lora_id: context.lora_id.clone(),
+        lora_version: context.lora_version.clone(),
+        lora_source: context.lora_source.clone(),
         gpu_name: context.gpu_name.clone(),
         gpu_memory_total_mb: context.gpu_memory_total_mb,
         driver_version: context.driver_version.clone(),
@@ -631,6 +686,9 @@ mod tests {
             model: packages::STANDARD_MODEL_ID.into(),
             model_version: None,
             model_source: None,
+            lora: None,
+            lora_version: None,
+            lora_source: None,
             difficulty: 5.2,
             difficulties: vec![],
             gamemode: 0,
@@ -655,6 +713,10 @@ mod tests {
             model_path,
             model_version: "32.test".into(),
             model_source: "https://huggingface.co/OliBomby/Mapperatorinator-v32/tree/test".into(),
+            lora_path: None,
+            lora_id: None,
+            lora_version: None,
+            lora_source: None,
             device: "cuda".into(),
             precision: "fp16".into(),
             repair_generated_output: true,
@@ -894,6 +956,45 @@ mod tests {
                     .unwrap()
                     .join("BF-background")
             )
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn includes_only_compatible_managed_lora_in_worker_command() {
+        let (root, mut input, mut context) = fixture();
+        let id = "mapperatorinator-v32-lora-voxell";
+        let version = "32-voxell.39b5408d";
+        let source = "https://huggingface.co/OliBomby/Mapperatorinator-v32-LoRA-Voxell/tree/39b5408d39bf702068c71b93feda41713674bb32";
+        let path = context.models_root.join(id).join(version);
+        fs::create_dir_all(&path).unwrap();
+        for name in [
+            "adapter_config.json",
+            "adapter_model.safetensors",
+            "mapperatorinator_lora_metadata.json",
+        ] {
+            fs::write(path.join(name), "fixture").unwrap();
+        }
+        input.lora = Some(id.into());
+        input.lora_version = Some(version.into());
+        input.lora_source = Some(source.into());
+        context.lora_id = Some(id.into());
+        context.lora_version = Some(version.into());
+        context.lora_source = Some(source.into());
+        context.lora_path = Some(path.clone());
+        let command = build("BF-lora", &input, &context).unwrap();
+        assert_eq!(command.lora_id.as_deref(), Some(id));
+        assert_eq!(
+            command.lora_path.as_deref(),
+            Some(path_string(&path.canonicalize().unwrap()).as_str())
+        );
+        input.model = "mapperatorinator-v32-mini-standard".into();
+        context.model_source =
+            "https://huggingface.co/OliBomby/Mapperatorinator-v32-mini/tree/test".into();
+        assert!(
+            build("BF-wrong-base", &input, &context)
+                .unwrap_err()
+                .contains("compatibility")
         );
         let _ = fs::remove_dir_all(root);
     }

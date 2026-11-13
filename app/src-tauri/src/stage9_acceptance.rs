@@ -53,6 +53,9 @@ fn input(audio: &Path) -> StartJobInput {
         model: crate::packages::STANDARD_MODEL_ID.into(),
         model_version: None,
         model_source: None,
+        lora: None,
+        lora_version: None,
+        lora_source: None,
         difficulty: 3.5,
         difficulties: vec![
             DifficultyRequest {

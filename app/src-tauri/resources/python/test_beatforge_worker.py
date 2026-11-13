@@ -1,6 +1,9 @@
 import tempfile
+import hashlib
+import json
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 import zipfile
 
@@ -30,6 +33,56 @@ class ModelIdentityTests(unittest.TestCase):
         command["model_source"] = "https://huggingface.co/OliBomby/Mapperatorinator-v30/tree/test"
         with self.assertRaisesRegex(ValueError, "model_source"):
             worker.resolve_model_identity(command)
+
+
+class LoraIdentityTests(unittest.TestCase):
+    def test_worker_catalog_matches_the_managed_package_lock(self):
+        catalog_path = Path(__file__).resolve().parent.parent / "manifests" / "mapperatorinator-lora-catalog.lock.json"
+        catalog = json.loads(catalog_path.read_text("utf-8"))
+        self.assertEqual(set(worker.LORA_CONFIGS), {item["id"] for item in catalog["adapters"]})
+        for item in catalog["adapters"]:
+            base, repository, revision, files = worker.LORA_CONFIGS[item["id"]]
+            self.assertEqual(base, item["compatibleBaseModelId"])
+            self.assertEqual(repository, item["repository"].split("/")[-1])
+            self.assertEqual(revision, item["revision"])
+            self.assertEqual(files, {file["path"]: (file["sizeBytes"], file["sha256"]) for file in item["files"]})
+
+    def test_rejects_wrong_base_source_and_corrupt_files(self):
+        lora_id = "mapperatorinator-v30-lora-2025"
+        base, repository, revision, _ = worker.LORA_CONFIGS[lora_id]
+        version = f"30-2025.{revision[:8]}"
+        with tempfile.TemporaryDirectory() as directory:
+            models = Path(directory) / "models"
+            model_path = models / base / "30.base"
+            model_path.mkdir(parents=True)
+            lora_path = models / lora_id / version
+            lora_path.mkdir(parents=True)
+            config = b'{"peft_type":"LORA","base_model_name_or_path":"OliBomby/Mapperatorinator-v30"}'
+            weight = b"tiny test adapter"
+            (lora_path / "adapter_config.json").write_bytes(config)
+            (lora_path / "adapter_model.safetensors").write_bytes(weight)
+            files = {name: (len(data), hashlib.sha256(data).hexdigest()) for name, data in (("adapter_config.json", config), ("adapter_model.safetensors", weight))}
+            command = {
+                "lora_id": lora_id, "lora_version": version,
+                "lora_source": f"https://huggingface.co/OliBomby/{repository}/tree/{revision}",
+                "lora_path": str(lora_path),
+                "model_id": base, "model_version": "30.base",
+                "model_path": str(model_path), "models_root": str(models),
+            }
+            with patch.dict(worker.LORA_CONFIGS, {lora_id: (base, repository, revision, files)}):
+                self.assertEqual(worker.require_managed_model_path(command, base, "30.base"), model_path)
+                path, identity = worker.resolve_lora_identity(command, base, model_path)
+                self.assertEqual(path, lora_path)
+                self.assertEqual(identity["package"], lora_id)
+                with self.assertRaisesRegex(ValueError, "incompatible"):
+                    worker.resolve_lora_identity(command, "mapperatorinator-v31-standard", model_path)
+                command["lora_source"] = "https://example.test/other"
+                with self.assertRaisesRegex(ValueError, "version or source"):
+                    worker.resolve_lora_identity(command, base, model_path)
+                command["lora_source"] = f"https://huggingface.co/OliBomby/{repository}/tree/{revision}"
+                (lora_path / "adapter_model.safetensors").write_bytes(b"changed test adapter")
+                with self.assertRaisesRegex(ValueError, "failed verification"):
+                    worker.resolve_lora_identity(command, base, model_path)
 
 
 class BeatmapMetadataTests(unittest.TestCase):

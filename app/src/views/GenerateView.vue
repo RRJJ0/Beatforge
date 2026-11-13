@@ -42,6 +42,7 @@ import {
 import { useI18n } from '@/i18n'
 import { publicTags, validNumber, validTags, validText } from '@/utils/generateDraft'
 import { capabilitiesForModel, supportedDifficulty } from '@/utils/modelCapabilities'
+import { compatibleLora } from '@/utils/loraCompatibility'
 import type { ManagedPackage } from '@/types'
 
 const router = useRouter()
@@ -58,6 +59,7 @@ const artistUnicode = ref('')
 const songSource = ref('')
 const tags = ref<string[]>([])
 const model = ref('mapperatorinator-v32-standard')
+const lora = ref('')
 const descriptorExamples = ['skillset/streams', 'skillset/jumps', 'style/clean']
 const isAdvanced = ref(false)
 const attempted = ref(false)
@@ -145,6 +147,24 @@ const modelOptions = computed(() =>
     : [{ label: 'Mapperatorinator V32 · osu!standard', value: 'mapperatorinator-v32-standard' }],
 )
 const selectedPackage = computed(() => packageStore.models.find((item) => item.id === model.value))
+const compatibleLoras = computed(() =>
+  packageStore.loras.filter((item) => compatibleLora(item.id, model.value)),
+)
+const loraOptions = computed(() => [
+  { label: t('generate.noLora'), value: '' },
+  ...compatibleLoras.value.map((item) => ({
+    label: `${item.name} · ${modelStatusLabel(item)}`,
+    value: item.id,
+  })),
+])
+const selectedLora = computed(() => packageStore.loras.find((item) => item.id === lora.value))
+const loraReady = computed(() =>
+  !lora.value ||
+  (compatibleLora(lora.value, model.value) &&
+    selectedLora.value?.status === 'installed' &&
+    selectedLora.value.installedVersion === selectedLora.value.targetVersion &&
+    Boolean(selectedLora.value.installPath)),
+)
 const modelCapabilities = computed(() => capabilitiesForModel(model.value))
 const modelReady = computed(
   () =>
@@ -205,6 +225,7 @@ const canGenerate = computed(() =>
     audioFile.value &&
     modelCapabilities.value &&
     modelReady.value &&
+    loraReady.value &&
     validText(title.value, true) &&
     validText(artist.value, true) &&
     validV020.value &&
@@ -326,6 +347,10 @@ async function createJob() {
     message.warning(t('generate.modelRequired'))
     return
   }
+  if (!loraReady.value) {
+    message.warning(t('generate.loraRequired'))
+    return
+  }
   if (!validV020.value) {
     if (
       difficulties.value.some(
@@ -366,6 +391,9 @@ async function createJob() {
       model: model.value,
       modelVersion: selectedPackage.value?.targetVersion,
       modelSource: selectedPackage.value?.sourceUrl,
+      lora: lora.value || null,
+      loraVersion: selectedLora.value?.targetVersion ?? null,
+      loraSource: selectedLora.value?.sourceUrl ?? null,
       difficulty: requestPrimary.difficulty,
       difficulties: requestDifficulties,
       gamemode: 0,
@@ -399,6 +427,7 @@ onMounted(() => {
 })
 
 watch(model, () => {
+  if (lora.value && !compatibleLora(lora.value, model.value)) lora.value = ''
   if (modelCapabilities.value?.targetDifficulty) return
   difficulties.value.forEach((item, index) => {
     if (/^AI \d(?:\.\d)?s$/.test(item.name)) item.name = `AI ${index + 1}`
@@ -638,6 +667,21 @@ watch(model, () => {
         </NAlert>
         <p v-if="selectedPackage?.acquisition === 'manual_import'" class="model-caveat">
           {{ t('generate.manualModelCaveat') }}
+        </p>
+        <div class="model-field">
+          <span>{{ t('generate.lora') }}</span>
+          <NSelect
+            v-model:value="lora"
+            :options="loraOptions"
+            :aria-label="t('generate.lora')"
+          />
+        </div>
+        <NAlert v-if="lora && !loraReady" type="warning" :show-icon="false">
+          {{ t('generate.loraRequired') }}
+          <NButton text type="primary" @click="router.push('/models')">{{ t('generate.manageModels') }}</NButton>
+        </NAlert>
+        <p v-if="lora === 'mapperatorinator-v32-lora-voxell'" class="model-caveat">
+          {{ t('generate.voxellYear') }}
         </p>
       </div>
 

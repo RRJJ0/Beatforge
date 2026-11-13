@@ -56,6 +56,20 @@ struct CatalogLora {
     files: Vec<CatalogFile>,
 }
 
+pub fn lora_compatible_base(id: &str) -> Option<(String, String)> {
+    let catalog: LoraCatalogLock = serde_json::from_str(LORA_CATALOG_LOCK).ok()?;
+    catalog
+        .adapters
+        .into_iter()
+        .find(|item| item.id == id)
+        .map(|item| {
+            (
+                item.compatible_base_model_id,
+                item.compatible_base_model_revision,
+            )
+        })
+}
+
 fn additional_loras() -> Vec<PackageSpec> {
     let catalog: LoraCatalogLock =
         serde_json::from_str(LORA_CATALOG_LOCK).expect("valid built-in LoRA catalog lock");

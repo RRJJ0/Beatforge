@@ -288,8 +288,8 @@ export async function regenerateDesktopJob(jobId: string) {
   return invoke<GenerationJob>('regenerate_job', { jobId })
 }
 
-export async function compareDesktopJobModel(jobId: string, targetModel: string) {
-  return invoke<GenerationJob>('compare_job_model', { jobId, targetModel })
+export async function compareDesktopJobModel(jobId: string, targetModel: string, targetLora: string | null = null) {
+  return invoke<GenerationJob>('compare_job_model', { jobId, targetModel, targetLora })
 }
 
 export async function deleteDesktopJob(jobId: string) {

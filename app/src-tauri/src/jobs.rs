@@ -16,6 +16,12 @@ pub struct JobRecord {
     pub model: String,
     pub model_version: Option<String>,
     pub model_source: Option<String>,
+    #[serde(default)]
+    pub lora: Option<String>,
+    #[serde(default)]
+    pub lora_version: Option<String>,
+    #[serde(default)]
+    pub lora_source: Option<String>,
     pub difficulty: f64,
     pub difficulty_count: usize,
     pub status: String,
@@ -150,6 +156,13 @@ fn from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<JobRecord> {
     let model_source = saved_input
         .as_ref()
         .and_then(|input| input.model_source.clone());
+    let lora = saved_input.as_ref().and_then(|input| input.lora.clone());
+    let lora_version = saved_input
+        .as_ref()
+        .and_then(|input| input.lora_version.clone());
+    let lora_source = saved_input
+        .as_ref()
+        .and_then(|input| input.lora_source.clone());
     Ok(JobRecord {
         id: row.get(0)?,
         title: row.get(1)?,
@@ -158,6 +171,9 @@ fn from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<JobRecord> {
         model,
         model_version,
         model_source,
+        lora,
+        lora_version,
+        lora_source,
         difficulty: row.get(5)?,
         difficulty_count,
         status: row.get(6)?,
@@ -438,6 +454,9 @@ mod tests {
             model: crate::packages::STANDARD_MODEL_ID.into(),
             model_version: None,
             model_source: None,
+            lora: None,
+            lora_version: None,
+            lora_source: None,
             difficulty: 4.5,
             difficulties: vec![],
             gamemode: 0,
@@ -595,6 +614,9 @@ mod tests {
             model: crate::packages::STANDARD_MODEL_ID.into(),
             model_version: None,
             model_source: None,
+            lora: None,
+            lora_version: None,
+            lora_source: None,
             difficulty: 3.0,
             difficulties: vec![],
             gamemode: 0,
@@ -644,6 +666,9 @@ mod tests {
             model: crate::packages::STANDARD_MODEL_ID.into(),
             model_version: None,
             model_source: None,
+            lora: None,
+            lora_version: None,
+            lora_source: None,
             difficulty: 3.0,
             difficulties: vec![],
             gamemode: 0,
@@ -714,6 +739,9 @@ mod tests {
             model: crate::packages::STANDARD_MODEL_ID.into(),
             model_version: None,
             model_source: None,
+            lora: None,
+            lora_version: None,
+            lora_source: None,
             difficulty: 4.0,
             difficulties: vec![],
             gamemode: 0,
@@ -786,6 +814,9 @@ mod tests {
             model: crate::packages::STANDARD_MODEL_ID.into(),
             model_version: None,
             model_source: None,
+            lora: None,
+            lora_version: None,
+            lora_source: None,
             difficulty: 5.5,
             difficulties: vec![],
             gamemode: 0,
