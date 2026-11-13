@@ -341,24 +341,29 @@ function openPreview(jobId: string) {
                   >{{ job.artist }} · <span class="mono">{{ job.id }}</span></small
                 >
                 <small class="audio-path">{{ job.audioFile }}</small>
-                <NButton
-                  v-if="isDesktopRuntime() && canCompare(job)"
-                  text
-                  type="primary"
-                  size="tiny"
-                  @click="openComparisonSetup(job)"
+                <div
+                  v-if="(isDesktopRuntime() && canCompare(job)) || job.comparisonSourceJobId"
+                  class="comparison-links"
                 >
-                  {{ t('history.createComparison') }}
-                </NButton>
-                <NButton
-                  v-if="job.comparisonSourceJobId"
-                  text
-                  type="primary"
-                  size="tiny"
-                  @click="comparisonTargetId = job.id"
-                >
-                  {{ t('history.compareResults') }}
-                </NButton>
+                  <NButton
+                    v-if="isDesktopRuntime() && canCompare(job)"
+                    text
+                    type="primary"
+                    size="tiny"
+                    @click="openComparisonSetup(job)"
+                  >
+                    {{ t('history.createComparison') }}
+                  </NButton>
+                  <NButton
+                    v-if="job.comparisonSourceJobId"
+                    text
+                    type="primary"
+                    size="tiny"
+                    @click="comparisonTargetId = job.id"
+                  >
+                    {{ t('history.compareResults') }}
+                  </NButton>
+                </div>
                 <small
                   v-if="
                     job.status === 'completed' && job.outputPath && job.outputAvailable === false
@@ -626,6 +631,13 @@ function openPreview(jobId: string) {
 .map-copy .missing-output {
   color: #d03050;
   white-space: normal;
+}
+.comparison-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 4px;
 }
 .row-actions {
   display: flex;
