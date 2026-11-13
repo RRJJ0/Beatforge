@@ -4,6 +4,7 @@ import type { GenerationJob, StartJobInput } from '@/types'
 import { simulateProgress, type MockTask } from '@/services/mockBackend'
 import {
   cancelDesktopJob,
+  compareDesktopJobModel,
   createDesktopJob,
   deleteDesktopJob,
   isDesktopRuntime,
@@ -191,6 +192,13 @@ export const useJobsStore = defineStore('jobs', () => {
     return job
   }
 
+  async function compareJobModel(id: string, targetModel: string) {
+    if (!desktop) throw new Error('Model comparison is available in the desktop app.')
+    const job = await compareDesktopJobModel(id, targetModel)
+    upsert(job)
+    return job
+  }
+
   async function removeJob(id: string) {
     if (desktop) await deleteDesktopJob(id)
     mockTasks.get(id)?.cancel()
@@ -214,6 +222,7 @@ export const useJobsStore = defineStore('jobs', () => {
     cancelJob,
     retryJob,
     regenerateJob,
+    compareJobModel,
     removeJob,
     subscribeJobEvents,
   }

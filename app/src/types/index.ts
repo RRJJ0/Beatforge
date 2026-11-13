@@ -130,6 +130,7 @@ export interface JobPreview {
 
 export interface GenerationJob {
   id: string
+  comparisonSourceJobId?: string | null
   title: string
   artist: string
   audioFile: string

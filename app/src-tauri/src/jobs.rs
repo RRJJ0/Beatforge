@@ -29,6 +29,7 @@ pub struct JobRecord {
     pub created_at: String,
     pub provenance: Option<serde_json::Value>,
     pub validation_report: Option<ValidationReport>,
+    pub comparison_source_job_id: Option<String>,
 }
 
 fn has_column(connection: &Connection, table: &str, column: &str) -> Result<bool, String> {
@@ -95,6 +96,20 @@ pub fn migrate(connection: &Connection) -> Result<(), String> {
             [],
         )
         .map_err(|error| error.to_string())?;
+    if !has_column(connection, "jobs", "comparison_source_job_id")? {
+        connection
+            .execute(
+                "ALTER TABLE jobs ADD COLUMN comparison_source_job_id TEXT",
+                [],
+            )
+            .map_err(|error| error.to_string())?;
+    }
+    connection
+        .execute(
+            "INSERT OR IGNORE INTO schema_migrations(version) VALUES (6)",
+            [],
+        )
+        .map_err(|error| error.to_string())?;
     Ok(())
 }
 
@@ -155,10 +170,11 @@ fn from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<JobRecord> {
         created_at: row.get(12)?,
         provenance,
         validation_report,
+        comparison_source_job_id: row.get(16)?,
     })
 }
 
-const SELECT_JOB: &str = "SELECT id, title, artist, audio_file, model, difficulty, status, progress, stage, error_message, output_path, scenario, created_at, result_json, validation_report_json, request_json FROM jobs";
+const SELECT_JOB: &str = "SELECT id, title, artist, audio_file, model, difficulty, status, progress, stage, error_message, output_path, scenario, created_at, result_json, validation_report_json, request_json, comparison_source_job_id FROM jobs";
 
 pub fn insert(
     connection: &Connection,
@@ -174,6 +190,23 @@ pub fn insert(
         )
         .map_err(|error| error.to_string())?;
     get(connection, id)?.ok_or_else(|| "Created job could not be loaded".into())
+}
+
+pub fn insert_comparison(
+    connection: &Connection,
+    id: &str,
+    input: &StartJobInput,
+    source_job_id: &str,
+) -> Result<JobRecord, String> {
+    let request_json = serde_json::to_string(input).map_err(|error| error.to_string())?;
+    connection
+        .execute(
+            "INSERT INTO jobs(id, status, request_json, title, artist, audio_file, model, difficulty, progress, stage, scenario, comparison_source_job_id)
+             VALUES (?1, 'queued', ?2, ?3, ?4, ?5, ?6, ?7, 0, 'Waiting for worker', ?8, ?9)",
+            params![id, request_json, input.title, input.artist, input.audio_file, input.model, input.difficulty, input.scenario, source_job_id],
+        )
+        .map_err(|error| error.to_string())?;
+    get(connection, id)?.ok_or_else(|| "Created comparison job could not be loaded".into())
 }
 
 pub fn list(connection: &Connection) -> Result<Vec<JobRecord>, String> {
@@ -438,6 +471,22 @@ mod tests {
             "same-input-settings"
         );
         assert_eq!(list(&connection).expect("jobs load").len(), 1);
+        let comparison = insert_comparison(&connection, "BF-COMPARE", &input, "BF-TEST").unwrap();
+        assert_eq!(
+            comparison.comparison_source_job_id.as_deref(),
+            Some("BF-TEST")
+        );
+        assert_eq!(
+            get_input(&connection, "BF-COMPARE").unwrap().unwrap().seed,
+            input.seed
+        );
+        assert!(
+            get(&connection, "BF-TEST")
+                .unwrap()
+                .unwrap()
+                .comparison_source_job_id
+                .is_none()
+        );
     }
 
     #[test]

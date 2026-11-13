@@ -7,6 +7,7 @@ import {
   NEmpty,
   NIcon,
   NInput,
+  NModal,
   NPagination,
   NSelect,
   NSpin,
@@ -22,7 +23,9 @@ import {
   TrashOutline,
 } from '@vicons/ionicons5'
 import { useJobsStore } from '@/stores/jobs'
+import { usePackagesStore } from '@/stores/packages'
 import JobPreviewModal from '@/components/JobPreviewModal.vue'
+import JobComparisonModal from '@/components/JobComparisonModal.vue'
 import { useI18n } from '@/i18n'
 import type { GenerationJob, JobStatus } from '@/types'
 import {
@@ -40,6 +43,7 @@ import {
 
 const PAGE_SIZE = 25
 const jobsStore = useJobsStore()
+const packageStore = usePackagesStore()
 const message = useMessage()
 const search = ref('')
 const status = ref<'all' | JobStatus>('all')
@@ -59,7 +63,30 @@ const sort = ref<HistorySort>('newest')
 const page = ref(1)
 const previewJobId = ref<string | null>(null)
 const previewVisible = ref(false)
+const comparisonSetupVisible = ref(false)
+const comparisonSourceId = ref<string | null>(null)
+const comparisonTargetId = ref<string | null>(null)
+const targetModel = ref<string | null>(null)
+const creatingComparison = ref(false)
 const { t } = useI18n()
+const comparisonSource = computed(() =>
+  jobsStore.jobs.find((job) => job.id === comparisonSourceId.value),
+)
+const comparisonTarget = computed(() =>
+  jobsStore.jobs.find((job) => job.id === comparisonTargetId.value),
+)
+const resultSource = computed(() =>
+  jobsStore.jobs.find((job) => job.id === comparisonTarget.value?.comparisonSourceJobId),
+)
+const comparisonOptions = computed(() =>
+  packageStore.models
+    .filter((item) => item.id !== comparisonSource.value?.model)
+    .map((item) => ({
+      label: `${item.name} · ${item.status === 'installed' ? t('common.ready') : item.status}`,
+      value: item.id,
+      disabled: item.status !== 'installed' || item.installedVersion !== item.targetVersion,
+    })),
+)
 
 const statusType = {
   running: 'info',
@@ -74,7 +101,18 @@ const statusType = {
 
 const statusOptions = computed<Array<{ label: string; value: 'all' | JobStatus }>>(() => [
   { label: t('history.allStatuses'), value: 'all' },
-  ...(['completed', 'validation_failed', 'failed', 'cancelled', 'interrupted', 'running', 'validating', 'queued'] as JobStatus[]).map((value) => ({
+  ...(
+    [
+      'completed',
+      'validation_failed',
+      'failed',
+      'cancelled',
+      'interrupted',
+      'running',
+      'validating',
+      'queued',
+    ] as JobStatus[]
+  ).map((value) => ({
     label: t(`status.${value}` as 'status.completed'),
     value,
   })),
@@ -104,9 +142,8 @@ const visibleJobs = computed(() => {
 })
 const completedCount = computed(
   () =>
-    jobsStore.jobs.filter(
-      (job) => job.status === 'completed' && job.outputAvailable !== false,
-    ).length,
+    jobsStore.jobs.filter((job) => job.status === 'completed' && job.outputAvailable !== false)
+      .length,
 )
 const issueCount = computed(
   () =>
@@ -135,7 +172,10 @@ watch(pageCount, (count) => {
   if (page.value > count) page.value = count
 })
 
-onMounted(() => jobsStore.initialize())
+onMounted(() => {
+  void jobsStore.initialize()
+  void packageStore.initialize()
+})
 
 function clearFilters() {
   search.value = ''
@@ -165,6 +205,39 @@ async function regenerate(job: GenerationJob) {
     message.success(`Created ${created.id}`)
   } catch (reason) {
     message.error(String(reason))
+  }
+}
+
+function canCompare(job: GenerationJob) {
+  return (
+    job.status === 'completed' &&
+    job.outputAvailable !== false &&
+    Boolean(job.validationReport && job.validationReport.status !== 'invalid')
+  )
+}
+
+function openComparisonSetup(job: GenerationJob) {
+  comparisonSourceId.value = job.id
+  targetModel.value = comparisonOptions.value.find((item) => !item.disabled)?.value ?? null
+  comparisonSetupVisible.value = true
+}
+
+function onComparisonVisible(show: boolean) {
+  if (!show) comparisonTargetId.value = null
+}
+
+async function createComparison() {
+  if (!comparisonSourceId.value || !targetModel.value) return
+  creatingComparison.value = true
+  try {
+    const job = await jobsStore.compareJobModel(comparisonSourceId.value, targetModel.value)
+    comparisonSetupVisible.value = false
+    comparisonTargetId.value = job.id
+    message.success(t('history.comparisonCreated', { id: job.id }))
+  } catch (reason) {
+    message.error(String(reason))
+  } finally {
+    creatingComparison.value = false
   }
 }
 
@@ -220,11 +293,7 @@ function openPreview(jobId: string) {
     </div>
 
     <div class="history-toolbar">
-      <NInput
-        v-model:value="search"
-        :placeholder="t('history.search')"
-        clearable
-      >
+      <NInput v-model:value="search" :placeholder="t('history.search')" clearable>
         <template #prefix><NIcon :component="SearchOutline" /></template>
       </NInput>
       <NSelect v-model:value="status" :options="statusOptions" />
@@ -256,8 +325,12 @@ function openPreview(jobId: string) {
       <div v-if="visibleJobs.length" class="history-table-wrap">
         <div class="history-table">
           <div class="table-row table-head">
-            <span>{{ t('history.beatmap') }}</span><span>{{ t('history.status') }}</span><span>{{ t('history.difficulty') }}</span><span>{{ t('history.model') }}</span
-            ><span>{{ t('history.created') }}</span><span></span>
+            <span>{{ t('history.beatmap') }}</span
+            ><span>{{ t('history.status') }}</span
+            ><span>{{ t('history.difficulty') }}</span
+            ><span>{{ t('history.model') }}</span
+            ><span>{{ t('history.created') }}</span
+            ><span></span>
           </div>
           <div v-for="job in visibleJobs" :key="job.id" class="table-row">
             <div class="map-cell">
@@ -268,8 +341,28 @@ function openPreview(jobId: string) {
                   >{{ job.artist }} · <span class="mono">{{ job.id }}</span></small
                 >
                 <small class="audio-path">{{ job.audioFile }}</small>
+                <NButton
+                  v-if="isDesktopRuntime() && canCompare(job)"
+                  text
+                  type="primary"
+                  size="tiny"
+                  @click="openComparisonSetup(job)"
+                >
+                  {{ t('history.createComparison') }}
+                </NButton>
+                <NButton
+                  v-if="job.comparisonSourceJobId"
+                  text
+                  type="primary"
+                  size="tiny"
+                  @click="comparisonTargetId = job.id"
+                >
+                  {{ t('history.compareResults') }}
+                </NButton>
                 <small
-                  v-if="job.status === 'completed' && job.outputPath && job.outputAvailable === false"
+                  v-if="
+                    job.status === 'completed' && job.outputPath && job.outputAvailable === false
+                  "
                   class="missing-output"
                 >
                   {{ t('jobs.outputMissing') }}
@@ -282,7 +375,13 @@ function openPreview(jobId: string) {
               </NTag>
             </div>
             <div>
-              <NTag size="small" round>{{ job.difficultyCount && job.difficultyCount > 1 ? t('jobs.difficultyCount', { count: job.difficultyCount }) : job.difficulty === 0 ? t('jobs.noTargetDifficulty') : `${job.difficulty.toFixed(1)} ★` }}</NTag>
+              <NTag size="small" round>{{
+                job.difficultyCount && job.difficultyCount > 1
+                  ? t('jobs.difficultyCount', { count: job.difficultyCount })
+                  : job.difficulty === 0
+                    ? t('jobs.noTargetDifficulty')
+                    : `${job.difficulty.toFixed(1)} ★`
+              }}</NTag>
               <div v-if="job.provenance?.difficulties?.length" class="difficulty-statuses">
                 <NTag
                   v-for="item in job.provenance.difficulties"
@@ -291,14 +390,20 @@ function openPreview(jobId: string) {
                   round
                   :type="['completed', 'validated'].includes(item.status) ? 'success' : 'error'"
                   :title="item.error"
-                >{{ item.name }}</NTag>
+                  >{{ item.name }}</NTag
+                >
               </div>
             </div>
             <span class="secondary model-name">{{ job.model }}</span>
             <span class="secondary">{{ formatJobDate(job.createdAt) }}</span>
             <div class="row-actions">
               <NButton
-                v-if="job.status === 'completed' && job.outputPath && job.outputAvailable !== false && isDesktopRuntime()"
+                v-if="
+                  job.status === 'completed' &&
+                  job.outputPath &&
+                  job.outputAvailable !== false &&
+                  isDesktopRuntime()
+                "
                 secondary
                 circle
                 size="small"
@@ -309,7 +414,12 @@ function openPreview(jobId: string) {
                 <template #icon><NIcon :component="EyeOutline" /></template>
               </NButton>
               <NButton
-                v-if="job.status === 'completed' && job.outputPath && job.outputAvailable !== false && isDesktopRuntime()"
+                v-if="
+                  job.status === 'completed' &&
+                  job.outputPath &&
+                  job.outputAvailable !== false &&
+                  isDesktopRuntime()
+                "
                 quaternary
                 circle
                 size="small"
@@ -320,7 +430,12 @@ function openPreview(jobId: string) {
                 <template #icon><NIcon :component="FolderOpenOutline" /></template>
               </NButton>
               <NButton
-                v-if="job.status === 'completed' && job.outputPath && job.outputAvailable !== false && isDesktopRuntime()"
+                v-if="
+                  job.status === 'completed' &&
+                  job.outputPath &&
+                  job.outputAvailable !== false &&
+                  isDesktopRuntime()
+                "
                 secondary
                 circle
                 size="small"
@@ -331,7 +446,9 @@ function openPreview(jobId: string) {
                 <template #icon><NIcon :component="OpenOutline" /></template>
               </NButton>
               <NButton
-                v-if="job.status === 'completed' && hasExcludedDifficulty(job) && isDesktopRuntime()"
+                v-if="
+                  job.status === 'completed' && hasExcludedDifficulty(job) && isDesktopRuntime()
+                "
                 secondary
                 circle
                 size="small"
@@ -388,6 +505,39 @@ function openPreview(jobId: string) {
     </div>
   </NCard>
   <JobPreviewModal v-model:show="previewVisible" :job-id="previewJobId" />
+  <NModal v-model:show="comparisonSetupVisible">
+    <NCard
+      class="comparison-setup"
+      :title="t('history.createComparison')"
+      closable
+      @close="comparisonSetupVisible = false"
+    >
+      <p>{{ t('history.compareSetup', { id: comparisonSource?.id ?? '' }) }}</p>
+      <NSelect
+        v-model:value="targetModel"
+        :options="comparisonOptions"
+        :placeholder="t('history.selectModel')"
+      />
+      <p v-if="!comparisonOptions.some((item) => !item.disabled)">
+        {{ t('history.noComparisonModels') }}
+      </p>
+      <p class="comparison-caution">{{ t('history.compatibilityNote') }}</p>
+      <NButton
+        type="primary"
+        :disabled="!targetModel"
+        :loading="creatingComparison"
+        @click="createComparison"
+      >
+        {{ t('history.createJob') }}
+      </NButton>
+    </NCard>
+  </NModal>
+  <JobComparisonModal
+    :show="comparisonTargetId !== null"
+    :source="resultSource"
+    :target="comparisonTarget"
+    @update:show="onComparisonVisible"
+  />
 </template>
 
 <style scoped>
@@ -493,6 +643,16 @@ function openPreview(jobId: string) {
   margin-top: 18px;
   color: #858da0;
   font-size: 10px;
+}
+.comparison-setup {
+  width: min(480px, 92vw);
+}
+.comparison-setup p {
+  color: #b4bac8;
+  font-size: 12px;
+}
+.comparison-caution {
+  margin: 12px 0;
 }
 @media (max-width: 1180px) {
   .history-toolbar {

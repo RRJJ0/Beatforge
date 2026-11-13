@@ -1179,6 +1179,33 @@ mod model_selection_tests {
     use super::*;
 
     #[test]
+    fn comparison_changes_only_model_identity_before_pinning() {
+        let original: protocol::StartJobInput = serde_json::from_value(serde_json::json!({
+            "requestSchemaVersion": 2,
+            "title": "Song", "artist": "Artist", "audioFile": "song.wav",
+            "model": packages::STANDARD_MODEL_ID,
+            "modelVersion": "32.pinned", "modelSource": "https://example.test/v32",
+            "difficulty": 4.5, "seed": 42, "tags": ["test"],
+            "descriptors": ["skillset/streams"]
+        }))
+        .unwrap();
+        let changed =
+            input_for_comparison(original.clone(), "mapperatorinator-v32-mini-standard").unwrap();
+        let mut expected = serde_json::to_value(original).unwrap();
+        expected["model"] = serde_json::json!("mapperatorinator-v32-mini-standard");
+        expected["modelVersion"] = serde_json::Value::Null;
+        expected["modelSource"] = serde_json::Value::Null;
+        assert_eq!(serde_json::to_value(changed).unwrap(), expected);
+        assert!(
+            input_for_comparison(
+                serde_json::from_value(expected).unwrap(),
+                "mapperatorinator-v32-mini-standard"
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
     fn refuses_unknown_changed_or_missing_models_without_substitution() {
         let connection = Connection::open_in_memory().unwrap();
         connection
@@ -2204,6 +2231,55 @@ fn regenerate_job(
     Ok(record)
 }
 
+fn input_for_comparison(
+    mut input: protocol::StartJobInput,
+    target_model: &str,
+) -> Result<protocol::StartJobInput, String> {
+    if input.model == target_model {
+        return Err("Choose a different model for comparison".into());
+    }
+    input.model = target_model.to_string();
+    input.model_version = None;
+    input.model_source = None;
+    Ok(input)
+}
+
+#[tauri::command]
+fn compare_job_model(
+    app: AppHandle,
+    manager: tauri::State<'_, worker::WorkerManager>,
+    job_id: String,
+    target_model: String,
+) -> Result<jobs::JobRecord, String> {
+    let (connection, paths) = open_database(&app)?;
+    let source = jobs::get(&connection, &job_id)?
+        .ok_or_else(|| "The source job was not found".to_string())?;
+    if source.status != "completed"
+        || !source.output_available
+        || !source
+            .validation_report
+            .as_ref()
+            .is_some_and(|report| report.can_complete())
+    {
+        return Err("Comparison requires a completed, validated source job with its result file still available".into());
+    }
+    let saved = jobs::get_input(&connection, &job_id)?
+        .ok_or_else(|| "The source job request is unavailable".to_string())?;
+    let mut input = input_for_comparison(saved, &target_model)?;
+    validate_job_input(&input).map_err(|error| {
+        format!("The source job cannot be compared with this model or its source files are missing: {error}")
+    })?;
+    pin_job_model(&connection, &paths, &mut input, true)?;
+
+    let new_id = next_job_id();
+    let record = jobs::insert_comparison(&connection, &new_id, &input, &job_id)?;
+    if let Err(error) = manager.enqueue(new_id.clone(), input) {
+        let _ = jobs::rollback_queued_insert(&connection, &new_id);
+        return Err(format!("Could not queue the comparison job: {error}"));
+    }
+    Ok(record)
+}
+
 #[tauri::command]
 fn delete_job(app: AppHandle, job_id: String) -> Result<(), String> {
     let (connection, _) = open_database(&app)?;
@@ -2284,6 +2360,7 @@ pub fn run() {
             cancel_job,
             retry_job,
             regenerate_job,
+            compare_job_model,
             delete_job,
             get_job_preview,
             authorize_background_preview,
