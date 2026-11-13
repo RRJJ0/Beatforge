@@ -327,7 +327,6 @@ export interface AppPaths {
   cache: string
   logs: string
   jobs: string
-  outputs: string
   database: string
 }
 
@@ -367,7 +366,6 @@ export interface OsuImportLaunch {
 }
 
 export interface AppSettings {
-  outputPath: string
   tempPath: string
   osuPath: string
   device: string

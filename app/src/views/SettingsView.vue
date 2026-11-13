@@ -70,7 +70,6 @@ const message = useMessage()
 const desktopStore = useDesktopStore()
 const { locale, setLocale, t } = useI18n()
 const savedSettings = JSON.parse(localStorage.getItem('beatforge:settings') ?? '{}')
-const outputPath = ref(savedSettings.outputPath ?? '')
 const tempPath = ref(savedSettings.tempPath ?? '')
 const osuPath = ref(savedSettings.osuPath ?? '')
 const device = ref(savedSettings.device ?? 'cuda')
@@ -91,7 +90,7 @@ const notificationPermission = ref<DesktopNotificationPermission>('unavailable')
 const checking = ref(false)
 const saving = ref(false)
 const transferring = ref(false)
-const resetField = ref<keyof AppSettings>('outputPath')
+const resetField = ref<keyof AppSettings>('tempPath')
 const importPreview = ref<SettingsImportPreview | null>(null)
 const storageUsage = ref<StorageUsageReport | null>(null)
 const storageLoading = ref(false)
@@ -116,7 +115,6 @@ const storageLabels: Record<StorageCategory, string> = {
 }
 
 function applySettings(settings: AppSettings) {
-  outputPath.value = settings.outputPath
   tempPath.value = settings.tempPath
   osuPath.value = settings.osuPath
   device.value = settings.device
@@ -133,7 +131,6 @@ function applySettings(settings: AppSettings) {
 
 function currentSettings(): AppSettings {
   return {
-    outputPath: outputPath.value,
     tempPath: tempPath.value,
     osuPath: osuPath.value,
     device: device.value,
@@ -193,17 +190,15 @@ async function runDiagnostics() {
   else message.success('System and installation scan completed.')
 }
 
-async function browse(target: 'output' | 'temp' | 'osu') {
+async function browse(target: 'temp' | 'osu') {
   if (!isDesktopRuntime()) {
     message.info('Folder selection is available in the desktop app.')
     return
   }
-  const current =
-    target === 'output' ? outputPath.value : target === 'temp' ? tempPath.value : osuPath.value
+  const current = target === 'temp' ? tempPath.value : osuPath.value
   const selected = await selectDirectory(current || undefined)
   if (!selected) return
-  if (target === 'output') outputPath.value = selected
-  else if (target === 'temp') tempPath.value = selected
+  if (target === 'temp') tempPath.value = selected
   else osuPath.value = selected
 }
 
@@ -430,21 +425,13 @@ async function performStorageCleanup() {
           </div>
         </div>
         <NForm label-placement="top">
-          <NFormItem :label="t('settings.outputFolder')">
-            <div class="path-field">
-              <NInput v-model:value="outputPath" class="mono" /><NButton
-                secondary
-                @click="browse('output')"
-                ><template #icon><NIcon :component="FolderOpenOutline" /></template>{{ t('common.browse') }}</NButton
-              >
-            </div>
-          </NFormItem>
           <NFormItem :label="t('settings.tempFolder')">
             <div class="path-field">
               <NInput v-model:value="tempPath" class="mono" /><NButton
                 secondary
                 @click="browse('temp')"
-                ><template #icon><NIcon :component="FolderOpenOutline" /></template>{{ t('common.browse') }}</NButton
+                ><template #icon><NIcon :component="FolderOpenOutline" /></template
+                >{{ t('common.browse') }}</NButton
               >
             </div>
           </NFormItem>
@@ -455,7 +442,8 @@ async function performStorageCleanup() {
                 class="mono"
                 :placeholder="t('settings.osuPlaceholder')"
               /><NButton secondary @click="browse('osu')"
-                ><template #icon><NIcon :component="FolderOpenOutline" /></template>{{ t('common.browse') }}</NButton
+                ><template #icon><NIcon :component="FolderOpenOutline" /></template
+                >{{ t('common.browse') }}</NButton
               >
             </div>
           </NFormItem>
@@ -551,7 +539,13 @@ async function performStorageCleanup() {
               <strong>{{ formatBytes(storageUsage?.totalBytes ?? 0) }}</strong> in total.
             </p>
           </div>
-          <NButton quaternary circle :aria-label="t('common.refresh')" :loading="storageLoading" @click="refreshStorage(false)">
+          <NButton
+            quaternary
+            circle
+            :aria-label="t('common.refresh')"
+            :loading="storageLoading"
+            @click="refreshStorage(false)"
+          >
             <template #icon><NIcon :component="RefreshOutline" /></template>
           </NButton>
         </div>
@@ -571,7 +565,9 @@ async function performStorageCleanup() {
             >
               <span class="storage-name">
                 {{ storageLabels[item.category] }}
-                <NTag v-if="item.protected" size="tiny" type="warning" round>{{ t('common.result') }}</NTag>
+                <NTag v-if="item.protected" size="tiny" type="warning" round>{{
+                  t('common.result')
+                }}</NTag>
               </span>
             </NCheckbox>
             <strong>{{ formatBytes(item.bytes) }}</strong>
@@ -671,12 +667,7 @@ async function performStorageCleanup() {
         <NAlert type="info" :show-icon="false">
           {{ t('settings.diagnosticsPrivacy') }}
         </NAlert>
-        <NButton
-          block
-          secondary
-          :loading="diagnosticLoading"
-          @click="reviewDiagnosticExport"
-        >
+        <NButton block secondary :loading="diagnosticLoading" @click="reviewDiagnosticExport">
           {{ t('settings.reviewDiagnostics') }}
         </NButton>
       </NCard>
@@ -689,7 +680,8 @@ async function performStorageCleanup() {
         </div>
         <div class="setting-row">
           <div>
-            <strong>{{ t('settings.language') }}</strong><small>{{ t('settings.languageHelp') }}</small>
+            <strong>{{ t('settings.language') }}</strong
+            ><small>{{ t('settings.languageHelp') }}</small>
           </div>
           <NSelect
             class="language-select"
@@ -704,7 +696,8 @@ async function performStorageCleanup() {
         </div>
         <div class="setting-row">
           <div>
-            <strong>{{ t('settings.updates') }}</strong><small>{{ t('settings.updatesHelp') }}</small>
+            <strong>{{ t('settings.updates') }}</strong
+            ><small>{{ t('settings.updatesHelp') }}</small>
           </div>
           <div class="setting-actions">
             <NSwitch v-model:value="updates" :aria-label="t('settings.updates')" />
@@ -715,7 +708,13 @@ async function performStorageCleanup() {
         </div>
         <NAlert
           v-if="updateCheck"
-          :type="updateCheck.status === 'available' ? 'info' : updateCheck.status === 'offline' ? 'warning' : 'success'"
+          :type="
+            updateCheck.status === 'available'
+              ? 'info'
+              : updateCheck.status === 'offline'
+                ? 'warning'
+                : 'success'
+          "
           :show-icon="false"
         >
           <div class="update-result">
@@ -773,7 +772,7 @@ async function performStorageCleanup() {
             <h2 class="section-title">{{ t('settings.backup') }}</h2>
             <p class="section-copy">{{ t('settings.backupHelp') }}</p>
           </div>
-          <NTag round size="small">Schema v3</NTag>
+          <NTag round size="small">Schema v4</NTag>
         </div>
         <div class="transfer-actions">
           <NButton secondary :loading="transferring" @click="exportSettingsFile">
@@ -787,7 +786,6 @@ async function performStorageCleanup() {
           <NSelect
             v-model:value="resetField"
             :options="[
-              { label: 'Output path', value: 'outputPath' },
               { label: 'Temporary path', value: 'tempPath' },
               { label: 'osu! path', value: 'osuPath' },
               { label: 'Compute device', value: 'device' },
@@ -801,7 +799,9 @@ async function performStorageCleanup() {
               { label: 'Interface language', value: 'locale' },
             ]"
           />
-          <NButton :loading="transferring" @click="restoreDefaults(false)">{{ t('settings.resetSelected') }}</NButton>
+          <NButton :loading="transferring" @click="restoreDefaults(false)">{{
+            t('settings.resetSelected')
+          }}</NButton>
         </div>
         <NButton
           block
@@ -814,7 +814,8 @@ async function performStorageCleanup() {
         </NButton>
       </NCard>
       <NButton type="primary" size="large" block :loading="saving" @click="saveSettings"
-        ><template #icon><NIcon :component="SaveOutline" /></template>{{ t('common.save') }}</NButton
+        ><template #icon><NIcon :component="SaveOutline" /></template
+        >{{ t('common.save') }}</NButton
       >
     </aside>
   </div>

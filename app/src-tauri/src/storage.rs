@@ -608,7 +608,6 @@ mod tests {
             cache: root.join("cache").to_string_lossy().into_owned(),
             logs: root.join("logs").to_string_lossy().into_owned(),
             jobs: root.join("jobs").to_string_lossy().into_owned(),
-            outputs: root.join("outputs").to_string_lossy().into_owned(),
             database: root.join("beatforge.db").to_string_lossy().into_owned(),
         };
         for directory in [
@@ -617,7 +616,6 @@ mod tests {
             &paths.cache,
             &paths.logs,
             &paths.jobs,
-            &paths.outputs,
         ] {
             fs::create_dir_all(directory).unwrap();
         }

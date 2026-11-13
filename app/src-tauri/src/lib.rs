@@ -55,7 +55,6 @@ pub(crate) struct AppPaths {
     cache: String,
     logs: String,
     jobs: String,
-    outputs: String,
     database: String,
 }
 
@@ -94,13 +93,12 @@ struct OsuInstallation {
     executable: Option<String>,
 }
 
-const SETTINGS_SCHEMA_VERSION: u16 = 3;
+const SETTINGS_SCHEMA_VERSION: u16 = 4;
 const MAX_SETTINGS_IMPORT_BYTES: u64 = 256 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AppSettings {
-    output_path: String,
     temp_path: String,
     osu_path: String,
     device: String,
@@ -127,7 +125,8 @@ struct SettingsDocument {
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct PartialAppSettings {
-    output_path: Option<String>,
+    #[serde(rename = "outputPath")]
+    legacy_output_path: Option<serde_json::Value>,
     temp_path: Option<String>,
     osu_path: Option<String>,
     device: Option<String>,
@@ -172,7 +171,6 @@ fn default_locale() -> String {
 impl AppSettings {
     fn default_for(paths: &AppPaths) -> Self {
         Self {
-            output_path: paths.outputs.clone(),
             temp_path: paths.cache.clone(),
             osu_path: String::new(),
             device: "cuda".into(),
@@ -190,7 +188,6 @@ impl AppSettings {
 
 fn validate_settings(settings: &AppSettings) -> Result<(), String> {
     for (label, value) in [
-        ("Output path", settings.output_path.as_str()),
         ("Temporary path", settings.temp_path.as_str()),
         ("osu! path", settings.osu_path.as_str()),
     ] {
@@ -198,8 +195,8 @@ fn validate_settings(settings: &AppSettings) -> Result<(), String> {
             return Err(format!("{label} is invalid"));
         }
     }
-    if settings.output_path.trim().is_empty() || settings.temp_path.trim().is_empty() {
-        return Err("Output and temporary paths cannot be empty".into());
+    if settings.temp_path.trim().is_empty() {
+        return Err("Temporary path cannot be empty".into());
     }
     if !matches!(settings.device.as_str(), "cuda" | "cpu" | "auto") {
         return Err("Unsupported compute device setting".into());
@@ -399,7 +396,16 @@ fn preview_settings_json(
         }};
     }
 
-    path_setting!("outputPath", output_path, partial.output_path);
+    if let Some(imported) = partial.legacy_output_path {
+        items.push(SettingsImportItem {
+            field: "outputPath".into(),
+            current: serde_json::Value::Null,
+            imported: Some(imported),
+            result: serde_json::Value::Null,
+            action: "ignored".into(),
+            reason: "Legacy output setting has no effect; results are stored under jobs".into(),
+        });
+    }
     path_setting!("tempPath", temp_path, partial.temp_path);
     path_setting!("osuPath", osu_path, partial.osu_path);
     portable_setting!("device", device, partial.device);
@@ -444,7 +450,6 @@ mod settings_tests {
 
     fn settings(root: &str) -> AppSettings {
         AppSettings {
-            output_path: root.into(),
             temp_path: root.into(),
             osu_path: String::new(),
             device: "cuda".into(),
@@ -473,6 +478,7 @@ mod settings_tests {
         assert_eq!(settings.precision, "bf16");
         let exported = settings_json(&settings).unwrap();
         assert!(exported.contains(&format!(r#""schemaVersion": {SETTINGS_SCHEMA_VERSION}"#)));
+        assert!(!exported.contains("outputPath"));
     }
 
     #[test]
@@ -491,7 +497,7 @@ mod settings_tests {
             preview_settings_json(&json, "settings.json".into(), &current, &defaults).unwrap();
 
         assert_eq!(preview.schema_version, 1);
-        assert_eq!(preview.resulting_settings.output_path, current.output_path);
+        assert_eq!(preview.resulting_settings.temp_path, current.temp_path);
         assert_eq!(preview.resulting_settings.device, "cpu");
         assert!(preview.resulting_settings.repair_generated_output);
         assert!(preview.resulting_settings.desktop_notifications);
@@ -518,6 +524,7 @@ mod settings_tests {
 
         assert!(migrated);
         assert!(settings.desktop_notifications);
+        assert!(!settings_json(&settings).unwrap().contains("outputPath"));
         assert!(
             settings_json(&settings)
                 .unwrap()
@@ -560,6 +567,25 @@ mod settings_tests {
         assert_eq!(preview.resulting_settings, original);
         assert!(preview.items.iter().all(|item| item.action == "unchanged"));
     }
+
+    #[test]
+    fn legacy_output_path_is_ignored_even_when_not_a_string() {
+        let current = settings(".");
+        let json = r#"{"schemaVersion":3,"settings":{"outputPath":{"unused":true},"tempPath":".","osuPath":"","device":"cuda","precision":"bf16","workers":2,"autoImport":true,"keepIntermediate":false,"checkUpdates":true}}"#;
+        let (loaded, migrated) = parse_stored_settings(json).unwrap();
+        assert!(migrated);
+        assert_eq!(loaded, current);
+
+        let preview = preview_settings_json(json, "old.json".into(), &current, &current).unwrap();
+        assert_eq!(preview.resulting_settings, current);
+        assert!(
+            preview
+                .items
+                .iter()
+                .any(|item| item.field == "outputPath" && item.action == "ignored")
+        );
+        assert!(!settings_json(&loaded).unwrap().contains("outputPath"));
+    }
 }
 
 fn path_string(path: &Path) -> String {
@@ -577,7 +603,6 @@ pub(crate) fn build_paths(app: &AppHandle) -> Result<AppPaths, String> {
         cache: path_string(&root.join("cache")),
         logs: path_string(&root.join("logs")),
         jobs: path_string(&root.join("jobs")),
-        outputs: path_string(&root.join("outputs")),
         database: path_string(&root.join("beatforge.db")),
         root: path_string(&root),
     };
@@ -587,7 +612,6 @@ pub(crate) fn build_paths(app: &AppHandle) -> Result<AppPaths, String> {
         &paths.cache,
         &paths.logs,
         &paths.jobs,
-        &paths.outputs,
     ] {
         fs::create_dir_all(directory)
             .map_err(|error| format!("Failed to create {directory}: {error}"))?;
@@ -1002,7 +1026,6 @@ fn reset_settings(app: AppHandle, field: Option<String>) -> Result<AppSettings, 
     let mut settings = load_settings_value(&app)?;
     match field.as_deref() {
         None => settings = defaults,
-        Some("outputPath") => settings.output_path = defaults.output_path,
         Some("tempPath") => settings.temp_path = defaults.temp_path,
         Some("osuPath") => settings.osu_path = defaults.osu_path,
         Some("device") => settings.device = defaults.device,
@@ -1220,7 +1243,6 @@ mod model_selection_tests {
             cache: String::new(),
             logs: String::new(),
             jobs: String::new(),
-            outputs: String::new(),
             database: String::new(),
         };
         let mut input: protocol::StartJobInput = serde_json::from_value(serde_json::json!({

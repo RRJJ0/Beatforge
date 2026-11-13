@@ -580,7 +580,6 @@ mod tests {
             cache: value("cache"),
             logs: value("logs"),
             jobs: value("jobs"),
-            outputs: value("outputs"),
             database: value("secret-user.db"),
         };
         for directory in [
@@ -589,7 +588,6 @@ mod tests {
             &paths.cache,
             &paths.logs,
             &paths.jobs,
-            &paths.outputs,
         ] {
             fs::create_dir_all(directory).unwrap();
         }
@@ -614,10 +612,6 @@ mod tests {
 
     fn settings(root: &Path) -> AppSettings {
         AppSettings {
-            output_path: root
-                .join("Secret Song Output")
-                .to_string_lossy()
-                .into_owned(),
             temp_path: root.join("Secret User Temp").to_string_lossy().into_owned(),
             osu_path: r"C:\Users\SecretUser\AppData\Local\osu!".into(),
             device: "cuda".into(),
