@@ -1308,12 +1308,23 @@ def set_video_reference(data: bytes, member_name: str, start_time_ms: int) -> by
     return ("\r\n".join(lines) + "\r\n").encode("utf-8")
 
 
+def packaged_beatmap_name(set_index: int, job_id: str | None = None) -> str:
+    # lazer may match an imported beatmap to an online one using its .osu
+    # filename when the content hash differs. Keep generated names unique to
+    # their job instead of reusing difficulty-1.osu for every set.
+    if job_id is None:
+        return f"difficulty-{set_index}.osu"
+    token = hashlib.sha256(job_id.encode("utf-8")).hexdigest()[:16]
+    return f"beatforge-{token}-difficulty-{set_index}.osu"
+
+
 def merge_difficulty_outputs(
     output_path: Path,
     completed: list[tuple[dict[str, Any], Path, dict[str, Any]]],
     background_path: Path | None = None,
     video_path: Path | None = None,
     video_start_time_ms: int = 0,
+    job_id: str | None = None,
 ) -> Path:
     """Create one set archive while storing shared assets only once."""
     destination = output_path / "beatmap-set.osz"
@@ -1342,7 +1353,7 @@ def merge_difficulty_outputs(
             if ":" in components[0]:
                 raise RuntimeError("Generated archive contains an absolute member path")
             if normalized.lower().endswith(".osu"):
-                member_name = f"difficulty-{set_index}.osu"
+                member_name = packaged_beatmap_name(set_index, job_id)
                 text = data.decode("utf-8-sig")
                 lines = text.splitlines()
                 version = str(config["difficulty_name"]).strip()
@@ -1417,6 +1428,7 @@ def sanitization_warnings(provenance: dict[str, Any], difficulty_name: str = "")
 def verify_output_fields(
     output_path: Path,
     completed: list[tuple[dict[str, Any], Path, dict[str, Any]]],
+    job_id: str | None = None,
 ) -> None:
     """Check every published .osu against its own effective worker parameters."""
     if output_path.suffix.lower() == ".osz":
@@ -1433,7 +1445,7 @@ def verify_output_fields(
 
     for fallback_index, (config, _path, provenance) in enumerate(completed, start=1):
         member = (
-            f"difficulty-{config.get('_set_index', fallback_index)}.osu"
+            packaged_beatmap_name(config.get('_set_index', fallback_index), job_id)
             if len(completed) > 1 or output_path.name == "beatmap-set.osz"
             else next(iter(beatmaps))
         )
@@ -1534,6 +1546,7 @@ def start_job(command: dict[str, Any]) -> int:
                     background_path,
                     video_path,
                     command.get("video_start_time_ms", 0),
+                    job_id=job_id,
                 )
                 provenance["output"] = file_summary(result_path)
         else:
@@ -1616,6 +1629,7 @@ def start_job(command: dict[str, Any]) -> int:
                 background_path,
                 video_path,
                 command.get("video_start_time_ms", 0),
+                job_id=job_id,
             )
             first = completed[0][2]
             completed_at = datetime.now(timezone.utc)
@@ -1649,6 +1663,7 @@ def start_job(command: dict[str, Any]) -> int:
         verify_output_fields(
             result_path,
             [(configs[0], result_path, provenance)] if len(configs) == 1 else completed,
+            job_id=job_id,
         )
         send(
             {

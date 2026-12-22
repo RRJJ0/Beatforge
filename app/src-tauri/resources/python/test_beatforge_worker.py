@@ -148,6 +148,25 @@ class BeatmapMetadataTests(unittest.TestCase):
 
 
 class BackgroundPackagingTests(unittest.TestCase):
+    def test_packaged_beatmap_names_are_unique_per_job(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source.osu"
+            source.write_text(
+                "osu file format v14\n[Metadata]\nVersion:Old\n",
+                encoding="utf-8",
+            )
+            completed = [({"_set_index": 1, "difficulty_name": "New"}, source, {})]
+            names = []
+            for job_id in ("BF-100-0", "BF-101-0"):
+                result = worker.merge_difficulty_outputs(root, completed, job_id=job_id)
+                with zipfile.ZipFile(result) as archive:
+                    name = next(name for name in archive.namelist() if name.endswith(".osu"))
+                    self.assertEqual(name, worker.packaged_beatmap_name(1, job_id))
+                    self.assertIn("Version:New", archive.read(name).decode("utf-8"))
+                    names.append(name)
+            self.assertNotEqual(*names)
+
     def test_one_background_is_referenced_by_every_difficulty(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
