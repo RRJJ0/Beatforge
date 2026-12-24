@@ -2,7 +2,7 @@
 
 [繁體中文摘要](THIRD_PARTY_NOTICES.zh-TW.md) · [Home](README.md)
 
-This file applies to Beatforge 0.2.0. Beatforge itself is available under the
+This file applies to the Beatforge 0.3.0 release candidate. Beatforge itself is available under the
 MIT License in `LICENSE`. That license does not relicense third-party software,
 model weights, media, or user content.
 
@@ -37,6 +37,18 @@ These components are not embedded in the Beatforge installer:
   for Beatforge to independently approve redistribution. Beatforge therefore
   downloads the pinned model after setup begins and does not mirror or bundle
   it in release artifacts.
+- **Mapperatorinator-v32-mini model weights**, pinned to revision
+  `7807f0dc70cab671be012e1f5ddf945b0b8b7278`, declare MIT on the
+  [model card](https://huggingface.co/OliBomby/Mapperatorinator-v32-mini/tree/7807f0dc70cab671be012e1f5ddf945b0b8b7278).
+  The app downloads the osu!standard checkpoint on demand from upstream;
+  release artifacts do not contain it.
+- **Mapperatorinator-v30 and v31 model weights** are not downloaded or shipped
+  by Beatforge. Users may import files matching the pinned
+  [V30 revision](https://huggingface.co/OliBomby/Mapperatorinator-v30/tree/a4c6e6e69c055711c2293d63161c0e52980e56a1)
+  or [V31 revision](https://huggingface.co/OliBomby/Mapperatorinator-v31/tree/12772791b862b97a11153aa766b2481afa5dda11).
+  Their model cards do not provide clear weight terms. Manual import does not
+  settle those terms, and Mapperatorinator source's MIT license does not by
+  itself license its model weights.
 - **Mapperatorinator LoRA adapters**, pinned to the following official revisions,
   are marked MIT on their model cards and downloaded on demand without bundling:
   [V30 2025](https://huggingface.co/OliBomby/Mapperatorinator-v30-LoRA-2025/tree/f6e6dd796989ebf031d958f2cd24bec6261eadd4),

@@ -2,16 +2,32 @@
 
 [繁體中文](requirements.zh-TW.md) · [Home](../../README.md)
 
+The model compatibility table below applies to the **0.3.0 release candidate**.
+Check GitHub Releases for the version currently published.
+
 Beatforge currently targets **Windows 10/11 x64** and generates
-**osu!standard** with the pinned Mapperatorinator V32 model. Windows 7,
+**osu!standard** with a choice of pinned Mapperatorinator V30, V31, V32-mini,
+or V32. V32 is the default. V30/V31 use manual import; V32-mini/V32 can be
+downloaded in the app. Windows 7,
 Windows ARM64, and 32-bit Windows are not supported. Windows 11 has physical
 test records; Windows 10 is a target but has not yet had a dedicated physical
 acceptance run.
 
 Initial setup needs internet access, enough free disk space for the managed
 Python runtime and model, and possibly WebView2 bootstrap installation. The
-installer does not contain the model weights. An already verified local
-runtime/model can be reused offline.
+installer does not contain model or LoRA weights. Already verified local
+runtime, models, and LoRAs can be reused offline.
+
+| Base model | LoRA options | Acquisition | Generation control limits |
+| --- | --- | --- | --- |
+| V30 | 2025, Kroytz | Download pinned files yourself, then import | No target-star, descriptor, or hitsounded conditioning; no reference timing. |
+| V31 | None | Download pinned files yourself, then import | No target-star conditioning or reference timing. |
+| V32-mini | None | In-app download | No reference timing. |
+| V32 | Voxell, Kroytz | In-app download | Same-song reference timing available. |
+
+The V30/V31 weight terms remain unclear; manual import does not establish a
+license grant. See the pinned [model catalog](../development/v0.3.0-model-catalog.md)
+and [LoRA catalog](../development/v0.3.0-lora-catalog.md) for sources.
 
 | CUDA tier | NVIDIA driver | GPU capability / memory | What to expect |
 | --- | --- | --- | --- |

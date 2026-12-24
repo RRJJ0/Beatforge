@@ -2,7 +2,7 @@
 
 [English — authoritative notices](THIRD_PARTY_NOTICES.md) · [首頁](README.zh-TW.md)
 
-此文件說明 Beatforge 0.2.0 的第三方元件；英文原文與上游授權文件為正式依據。
+此文件說明 Beatforge 0.3.0 候選版的第三方元件；英文原文與上游授權文件為正式依據。
 Beatforge 本身採 [MIT License](LICENSE)。此授權不會把第三方軟體、模型權重、
 媒體或使用者內容改為 MIT 授權。本說明僅供資訊參考，不是法律意見。
 
@@ -29,6 +29,23 @@ requirements 檢查。
   宣告 MIT。Model card 提到 `project-riz/osu-beatmaps` 與
   `project-riz/osu-beatmap-tags`，但資料不夠讓 Beatforge 獨立批准重新散布；
   因此首次設定後由上游下載，不鏡像或內含於 release artifact。
+- **Mapperatorinator-v32-mini 模型權重**：固定 revision
+  `7807f0dc70cab671be012e1f5ddf945b0b8b7278`，
+  [模型卡](https://huggingface.co/OliBomby/Mapperatorinator-v32-mini/tree/7807f0dc70cab671be012e1f5ddf945b0b8b7278)
+  標示 MIT。程式按需從上游下載 osu!standard 權重，不隨安裝檔附帶。
+- **Mapperatorinator-v30／v31 模型權重**：Beatforge 不下載或附帶；使用者可自行取得
+  [V30 固定版本](https://huggingface.co/OliBomby/Mapperatorinator-v30/tree/a4c6e6e69c055711c2293d63161c0e52980e56a1)
+  或 [V31 固定版本](https://huggingface.co/OliBomby/Mapperatorinator-v31/tree/12772791b862b97a11153aa766b2481afa5dda11)
+  再手動匯入。模型卡未提供明確的權重使用條款；手動匯入不會解決條款疑義，
+  Mapperatorinator 原始碼的 MIT 也不會自動套用到權重。
+- **Mapperatorinator LoRA**：以下四款官方 adapter 的模型卡標示 MIT，程式按需從固定版本下載，
+  不隨安裝檔附帶：[V30 2025](https://huggingface.co/OliBomby/Mapperatorinator-v30-LoRA-2025/tree/f6e6dd796989ebf031d958f2cd24bec6261eadd4)、
+  [V30 Kroytz](https://huggingface.co/OliBomby/Mapperatorinator-v30-LoRA-Kroytz/tree/ae24b94087051574267571ff73b5c74c751838a7)、
+  [V32 Voxell](https://huggingface.co/OliBomby/Mapperatorinator-v32-LoRA-Voxell/tree/39b5408d39bf702068c71b93feda41713674bb32)、
+  [V32 Kroytz](https://huggingface.co/OliBomby/Mapperatorinator-v32-LoRA-Kroytz/tree/c3f4197344834a48de4b4bc3b884b7037acb67ac)。
+  LoRA 的授權標示不會替基礎模型權重提供條款。
+- **PEFT 0.18.1**：以固定 wheel 安裝於受管理 Python runtime，
+  [PyPI 頁面](https://pypi.org/project/peft/0.18.1/)標示 Apache-2.0。
 - **CPython 3.10、PyTorch 2.10.0、torchaudio 2.10.0、imageio-ffmpeg
   0.6.0**：安裝於受管理 runtime。來源及授權見依賴清單。imageio-ffmpeg
   wheel 包含平台 FFmpeg 執行檔；每個 release candidate 均須從

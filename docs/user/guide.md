@@ -2,6 +2,9 @@
 
 [繁體中文](guide.zh-TW.md) · [Home](../../README.md)
 
+This page describes the **0.3.0 release candidate**. Check GitHub Releases for
+the version currently published.
+
 ## Install and prepare
 
 Download the Windows x64 installer from the project's GitHub Releases when a
@@ -11,25 +14,24 @@ verified Windows Publisher; it may be warned about or blocked under your
 system policy. Do not disable Windows protections for this app.
 
 Launch Beatforge and open **Models**. Follow the status and installation or
-repair actions for the pinned runtime and Mapperatorinator V32 model. Initial
-downloads need a network connection and can take time. The runtime, model,
+repair actions for the pinned runtime and the models you want. V32-mini and V32
+can be downloaded in the app. For V30 and V31, obtain the pinned files from
+their upstream pages and import them on **Models**. Import checks file hashes
+and copies the files into managed storage; you can remove the original download
+afterward. The V30/V31 weight terms remain unclear; review upstream information
+and the [third-party notices](../../THIRD_PARTY_NOTICES.md). Initial setup
+needs a network connection and can take time. The runtime, models,
 settings, jobs, and output are stored under the managed app-data directory,
 separately from the installed program. Already verified components can be used
 offline. See [requirements](requirements.md) if GPU setup is unavailable.
 
-![Models page showing runtime, AI environment, and model status](../demoImage/model.png)
-
 In **Settings**, review the processing device, precision, osu! executable,
-automatic import, output options, and language. If osu! is not detected,
+automatic import, and language. If osu! is not detected,
 select its executable manually. Settings also contains update checks, storage
 cleanup, and diagnostic export.
 
-![Settings page showing output, compute, and application options](../demoImage/setting-1.png)
-
 The lower part of **Settings** contains storage cleanup, diagnostic export,
 update preferences, and backup/reset controls.
-
-![Settings page showing storage management and backup controls](../demoImage/setting-2.png)
 
 ## Create a beatmap draft
 
@@ -37,39 +39,48 @@ update preferences, and backup/reset controls.
    artist. These fields are written to the `.osu` metadata.
 2. Optionally choose an existing `.osu` from **the same song** as reference
    context. It is not a general style or pattern reference for a different
-   song. You may also add a background image or video; the video **start time**
+   song. Only V32 currently accepts reference timing. You may also add a
+   background image or video; the video **start time**
    moves its start on the beatmap timeline, not the media's internal trim point.
-3. Add one or more difficulties. Give each a name and target star rating.
-   Advanced controls include seed, descriptors, AR, CS, and predicted
-   hitsounds. The target rating is a request to the model, not a guarantee.
+3. Choose an installed model and optionally a compatible LoRA. V30 supports
+   2025/Kroytz; V32 supports Voxell/Kroytz. This release has no LoRA for V31 or
+   V32-mini. Install, verify, repair, or remove each LoRA on **Models**. Add one
+   or more difficulties. Advanced controls include seed, descriptors, AR, CS,
+   and predicted hitsounds; unsupported controls are disabled for the selected
+   model. V30/V31 do not condition on the target star rating. For the other
+   models, the target rating is still a request, not a guarantee.
 4. Select **Generate**. Jobs run one at a time. The **Jobs** page shows progress
    and validation. You can review earlier jobs in **History**.
 
-### New settings in the 0.2.0 development build
+### Beatmap fields and descriptors
 
-The in-development 0.2.0 build adds shared **Creator, Unicode title/artist, song source, and public tags**, plus per-difficulty **HP, OD, base slider multiplier, and slider tick rate** under advanced controls. Check which difficulty is selected before editing its values, then review the summary before submission. These fields are not available in the published 0.1.0 release.
+Shared fields include **Creator, Unicode title/artist, song source, and public tags**, plus per-difficulty **HP, OD, base slider multiplier, and slider tick rate** under advanced controls. Check which difficulty is selected before editing its values, then review the summary before submission.
 
 When optional fields are blank, Creator becomes `Beatforge AI`, Unicode title/artist follow the regular title/artist, and Source is empty. Public Tags still include the `Beatforge AI mapperatorinator` disclosure. Without a reference beatmap, HP/OD/slider multiplier/slider tick rate default to `5`/`8`/`1.4`/`1`. With a same-song reference, omitted difficulty values inherit its settings; this was verified with a real generation and osu! playtest. These are base beatmap values and generation settings, not a guarantee of star rating or mapping quality.
 
-Retry after interruption uses the stored original request. Each generated difficulty is checked against its effective metadata and numeric settings before completion; a mismatch prevents a completed result. See the [draft 0.2.0 notes](../release/v0.2.0-release-notes.md) and [draft known limits](../release/v0.2.0-known-issues.md) for scope and remaining checks.
+Retry after interruption uses the stored original request and model/LoRA selection. Each generated difficulty is checked against its effective metadata and numeric settings before completion; a mismatch prevents a completed result. See the [0.3.0 candidate notes](../release/v0.3.0-release-notes.md) and [known issues](../release/v0.3.0-known-issues.md) for scope and remaining checks.
 
-Positive and negative descriptors guide generation style. In the 0.2.0 development build, entering negative descriptors enables stronger model guidance (`cfg_scale=1.5`); leaving them empty retains V32's `1.0`. Descriptors do not guarantee a particular rhythm, object density, or mapping quality.
-
-![Generate page showing song assets and difficulty controls](../demoImage/generate.png)
+Positive and negative descriptors guide generation style. Enter one tag per item;
+the fields link to the [official osu! beatmap tags list](https://osu.ppy.sh/wiki/en/Beatmap/Beatmap_tags)
+and show examples. V30 does not support descriptors. Entering negative
+descriptors enables stronger model guidance (`cfg_scale=1.5`); leaving them
+empty retains the default `1.0`. Descriptors do not guarantee a particular
+rhythm, object density, or mapping quality.
 
 **Jobs** shows the queue and each difficulty's validation status. **History**
-lets you search and reopen previous jobs.
-
-![Jobs page showing completed results and per-difficulty status](../demoImage/jobs.png)
-
-![History page showing searchable previous jobs](../demoImage/history.png)
+lets you search and reopen previous jobs or create a separate comparison job
+from the same input. The comparison shows time, peak GPU memory, object count,
+and time distribution side by side; inspect the actual maps in osu! Editor.
+Long gaps and simultaneous-object clusters produce warnings only; they do not
+change the map.
 
 ## Review and import
 
 Open the job's preview and validation details. A completed result has passed
 Beatforge's structural and safety checks, **not** osu!'s ranking or gameplay
 review. Use the import action to hand a copy of the `.osz` to osu!; Beatforge
-keeps its managed output. osu! may consume the handoff copy during import.
+keeps its managed output in each job's `jobs` directory. There is no separate
+output-folder setting. osu! may consume the handoff copy during import.
 
 Some failed jobs offer **Import failed output anyway** or **Import full set
 including failed difficulties**. Use these only to inspect and repair the map

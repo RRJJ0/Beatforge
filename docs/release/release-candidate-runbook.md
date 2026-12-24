@@ -2,9 +2,12 @@
 
 [繁體中文](release-candidate-runbook.zh-TW.md) · [Developer index](../development/README.md)
 
-Do not publish, tag a final version or upload `latest.json` until every
-required check below has a recorded pass. A local unsigned/dirty smoke artifact
-is never a publishable candidate.
+Do not tag or publish a final version until the prepublication checks below
+have recorded passes and the release owner approves. A local unsigned/dirty
+smoke artifact is never a publishable candidate. The configured production
+`/releases/latest/` endpoint can only be tested for 0.3.0 after a public,
+non-prerelease Release exists; treat that as a postpublication check and
+withdraw `latest.json` if it fails.
 
 ## Build and provenance
 
@@ -63,8 +66,22 @@ installer, both manifests and an export/backup of app data for recovery.
 For 0.2.0, the isolated update check used `artifacts/update-acceptance/Beatforge-0.1.0-to-0.2.0-20261105-032102.zip`. On 2026-11-05, the user reported that the normal update, interrupted download, and offline recovery/retry all passed in an everyday Windows account. The user chose to waive a disposable-account/VM rerun as a 0.2.0 requirement. This did not cover clean-environment installation, and screenshots or logs have not been supplied; the production GitHub updater endpoint still needs separate verification. The disposable-environment restriction for the lifecycle script above remains in force.
 
 For 0.3.0, the unsigned local acceptance installer was built from clean commit `8e0144c0355200c1db1bf85c85fe3e1d626d0313` with SHA-256 `35342ea3ab361aa1171462d2b12d762e1a1ed7ea79c1a96f17db974ffc022e31`. The user reported no functional problems on another device and, after further testing, explicitly accepted the 0.3-09 integration and hardware scope. Individual clean-profile, repair, console, and model/LoRA evidence was not supplied. The production updater endpoint and public release decision remain under 0.3-10.
+
 Use the [isolated HTTPS updater acceptance procedure](update-acceptance.md) to
 prepare and verify the two-version test without changing the production endpoint.
+
+### 0.3-10 release preparation record (2026-12-24 UTC)
+
+| Item | Current record | Before publication |
+| --- | --- | --- |
+| Bilingual guidance, model/LoRA matrix, third-party notices, known issues, release notes | Updated for 0.3.0; model-card labels and unclear V30/V31 terms are documented. | Rerun documentation, license, and full release gates from the final commit. |
+| Cross-device feature acceptance | The user accepted 0.3-09; the installer above is a local acceptance artifact, not a public build. | Repeat relevant hardware checks if the final commit changes executable behavior. |
+| Clean Windows installer lifecycle | The second device was tested, but a new account/VM and install, reinstall, uninstall record were not confirmed. | In a **disposable account/VM without existing Beatforge installation or data**, run `./scripts/Test-WindowsInstallerLifecycle.ps1 -ArtifactDirectory <candidate-artifact-directory> -DisposableEnvironment -AllowUnsigned` (last switch only for an unsigned candidate). Save JSON, Windows build, account/VM, tester, and screenshots/logs. |
+| Production updater endpoint | On 2026-12-24 UTC, the configured `https://github.com/RRJJ0/Beatforge/releases/latest/download/latest.json` returned `version: 0.2.0` with a `v0.2.0` installer URL. This only confirms the old endpoint can be read. | Once the 0.3.0 files and signatures are in place, update from an older build through the **production endpoint** and record versions, signature check, data preservation, and evidence. |
+| V30/V31 weight terms | Upstream model cards do not provide clear weight terms. The app accepts only user-obtained manual import and does not download, mirror, or bundle these weights. LoRA MIT labels do not cover base weights. | Record the release owner's decision to publish import under this boundary or adjust the public scope. Manual import does not establish permission. |
+| Public candidate and publication | Only the unsigned `8e0144c` local acceptance build exists. | Build from a clean final commit with a securely retained updater key matching the embedded public key; verify checksums, signatures, licenses, and FFmpeg, then decide under this runbook. |
+
+The lifecycle script installs, launches, reinstalls, and uninstalls the app and leaves test data for inspection. Do not run it in an everyday account. The production endpoint still serves 0.2.0 before 0.3.0 publication, so 0.3.0 updating cannot be marked passed yet.
 
 ## Rollback and repair
 
