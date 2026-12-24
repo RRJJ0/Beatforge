@@ -47,6 +47,11 @@
       "origin": "project-authored"
     },
     {
+      "path": "app/src-tauri/tests/fixtures/validation/warnings/long-gap-and-cluster.osu",
+      "kind": "warning-beatmap",
+      "origin": "project-authored"
+    },
+    {
       "path": "app/src-tauri/tests/fixtures/validation/warnings/incomplete-metadata.osu",
       "kind": "warning-beatmap",
       "origin": "project-authored"

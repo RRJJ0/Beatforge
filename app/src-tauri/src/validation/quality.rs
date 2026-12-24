@@ -63,14 +63,14 @@ pub fn analyze_beatmap(
     let mut index = 0;
     while index < objects.len() {
         let start = objects[index].0;
-        if let Some(end) = previous_end {
-            if start.saturating_sub(end) >= LONG_GAP_MS {
-                long_gaps.push(TimeRange {
-                    start_ms: end,
-                    end_ms: start,
-                    object_count: 0,
-                });
-            }
+        if let Some(end) = previous_end
+            && start.saturating_sub(end) >= LONG_GAP_MS
+        {
+            long_gaps.push(TimeRange {
+                start_ms: end,
+                end_ms: start,
+                object_count: 0,
+            });
         }
         let mut group_count = 0_u32;
         let mut group_end = start;

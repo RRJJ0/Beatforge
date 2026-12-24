@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": {
-    "cargoLockSha256": "4b0b53a8b9a96c4eeec8454feab1e6b5c7a2dc316a5af91cca16e082e0d7e954",
+    "cargoLockSha256": "f04b29068fc90ce6d756792a3d35ce714cd9abd8733986204f0137ddfbd7fb4e",
     "pnpmLockSha256": "5c2a54b05ea73ea9501d1be4445697ad41ce91cdd9b872e478cb2b13328180a5",
     "pythonRequirementsSha256": "5acf1a2df5104d891aa43d349c621890e55dc76e385b00ecd30ee911529a4282",
     "mapperatorinatorLockSha256": "f593f4b1d01ed929179bd28a43678cf018ec20e475b258549efe2ebcc994e46f",
@@ -103,7 +103,7 @@
     },
     {
       "name": "app",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "license": "MIT",
       "authors": [
         "RRJJ0"
